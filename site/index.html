@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="A native macOS terminal for working with multiple coding agents. Auto-tiling panes, an agent-aware navigator, and no app telemetry. Open source.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ottno Terminal — More agents. Less switching.">
+  <meta property="og:description" content="Your shells, your agents, one clear view. A native, open-source terminal for macOS.">
+  <meta property="og:url" content="https://terminal.ottnolabs.com/">
+  <meta property="og:image" content="https://terminal.ottnolabs.com/assets/workspace.jpg">
+  <meta property="og:image:alt" content="Ottno Terminal with tiled coding agents and an agent-aware navigator.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://terminal.ottnolabs.com/">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="gallery.js" defer></script>
+  <title>Ottno Terminal — More agents. Less switching.</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="header wrap">
+    <a class="brand" href="./" aria-label="Ottno Terminal home">
+      <span class="brand-mark"><img src="assets/ottno-stealth.svg" width="32" height="32" alt=""></span>
+      <span>Ottno <span class="brand-secondary">Terminal</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a class="nav-source" href="https://github.com/Ottno-Labs/ottno-terminal">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Native macOS. Open source.</p>
+      <h1 id="hero-title">More agents.<br><span>Less switching.</span></h1>
+      <p class="hero-copy">Your shells, your agents, one clear view.<br class="wide-break"> A terminal built to keep you in the flow.</p>
+      <div class="actions">
+        <a class="button primary" href="#get-started">Build it for your Mac <span aria-hidden="true">↗</span></a>
+        <a class="button secondary" href="https://github.com/Ottno-Labs/ottno-terminal">Explore the source <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="requirements">Apple Silicon · macOS 26+ · Swift 6.2+</p>
+      <div class="gallery" aria-label="Ottno Terminal screenshots">
+        <div class="gallery-controls" hidden>
+          <button type="button" aria-pressed="true" aria-controls="workspace">The workspace</button>
+          <button type="button" aria-pressed="false" aria-controls="needs-you">When you're needed</button>
+          <button type="button" aria-pressed="false" aria-controls="at-a-glance">Progress at a glance</button>
+        </div>
+        <figure id="workspace">
+          <a class="screenshot" href="assets/workspace.jpg" aria-label="View the workspace screenshot at full size">
+            <img src="assets/workspace.jpg" width="1920" height="1314" fetchpriority="high" alt="Ottno Terminal with Copilot, Claude Code, Kiro, and Antigravity panes visible together, beside a navigator listing six panes.">
+            <span class="image-hint" aria-hidden="true">View full size ↗</span>
+          </a>
+          <figcaption><strong>One workspace. Every thread.</strong> Auto-tiling panes keep your agents and shells side by side.</figcaption>
+        </figure>
+        <figure id="needs-you">
+          <a class="screenshot" href="assets/needs-you.jpg" aria-label="View the waiting-agent screenshot at full size">
+            <img src="assets/needs-you.jpg" width="1920" height="1851" loading="lazy" alt="The navigator moves a Copilot question and a Kiro permission request to the top, with explicit waiting-state labels.">
+            <span class="image-hint" aria-hidden="true">View full size ↗</span>
+          </a>
+          <figcaption><strong>Know when to step in.</strong> Questions and permission requests rise to the top of the navigator.</figcaption>
+        </figure>
+        <figure id="at-a-glance">
+          <a class="screenshot" href="assets/at-a-glance.png" aria-label="View the agent-progress screenshot at full size">
+            <img src="assets/at-a-glance.png" width="718" height="940" loading="lazy" alt="The navigator shows one agent needing input, one done, and one working, using both words and status symbols.">
+            <span class="image-hint" aria-hidden="true">View full size ↗</span>
+          </a>
+          <figcaption><strong>Less hunting. More doing.</strong> See what needs you, what's done, and what's still working.</figcaption>
+        </figure>
+      </div>
+      <p class="gallery-note">Real app screenshots. Select a view, then open it at full size.</p>
+    </section>
+    <section class="agents wrap" aria-labelledby="agents-title">
+      <h2 id="agents-title" class="eyebrow">Bring the agents you already use</h2>
+      <ul>
+        <li>GitHub Copilot</li><li>Claude Code</li><li>Codex</li><li>Antigravity CLI</li><li>Kiro CLI</li>
+      </ul>
+      <p>Recognizes the agent in each pane. <a href="https://github.com/Ottno-Labs/ottno-terminal/blob/main/docs/agents.md">See supported states and modes <span aria-hidden="true">↗</span></a></p>
+    </section>
+    <section id="features" class="features wrap" aria-labelledby="features-title">
+      <div class="section-heading">
+        <p class="eyebrow">Built around your attention</p>
+        <h2 id="features-title">The terminal, with perspective.</h2>
+        <p>Not another place to manage work.<br>A better way to see the work you're already doing.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="card">
+          <span class="card-number" aria-hidden="true">01 / WORKSPACE</span>
+          <h3>Room for every thread.</h3>
+          <p>Add a shell and the layout makes room. Keep context visible, resize your panes, or zoom into one when it's time to focus.</p>
+          <p class="shortcut"><kbd>⌘</kbd><kbd>T</kbd> New pane <span>·</span> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>↵</kbd> Zoom</p>
+        </article>
+        <article class="card">
+          <span class="card-number" aria-hidden="true">02 / NAVIGATOR</span>
+          <h3>Your attention, well placed.</h3>
+          <p>Agent names, modes, and status live together. See who needs a decision without checking every pane.</p>
+          <p class="shortcut"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>U</kbd> Next waiting pane</p>
+        </article>
+        <article class="card">
+          <span class="card-number" aria-hidden="true">03 / NATIVE</span>
+          <h3>At home on your Mac.</h3>
+          <p>A native macOS app with familiar shortcuts, Terminal.app profile import, optional output announcements, and Secure Keyboard Entry in Settings.</p>
+          <a href="https://github.com/Ottno-Labs/ottno-terminal/blob/main/docs/keyboard-shortcuts.md">Explore the shortcuts <span aria-hidden="true">↗</span></a>
+        </article>
+      </div>
+    </section>
+    <section id="privacy" class="privacy wrap" aria-labelledby="privacy-title">
+      <div>
+        <p class="eyebrow">Local by design</p>
+        <h2 id="privacy-title">Your terminal.<br>Your business.</h2>
+      </div>
+      <div class="privacy-copy">
+        <p class="privacy-lead">Ottno Terminal makes no network connections of its own.</p>
+        <p>No telemetry, analytics, crash reporting, or update checks. CI checks the app for networking code.</p>
+        <p>To show agent details, the navigator reads local session files by default. You can turn this off in Settings. Shells and agents you run still use their own networks and services, and terminal text is available to accessibility clients.</p>
+        <a href="https://github.com/Ottno-Labs/ottno-terminal#privacy">Read exactly what the app accesses <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+    <section id="get-started" class="start wrap" aria-labelledby="start-title">
+      <div class="section-heading">
+        <p class="eyebrow">Make room for your next idea</p>
+        <h2 id="start-title">Build it. Make it yours.</h2>
+        <p>Open source under Apache 2.0.<br>Built for Apple Silicon, macOS 26+, and Swift 6.2+.</p>
+      </div>
+      <div class="build-command" aria-label="Commands to clone and run Ottno Terminal">
+        <div class="command-heading"><span>From your terminal</span><span aria-hidden="true">~/ottno-terminal</span></div>
+        <pre tabindex="0" role="region" aria-label="Build commands, scroll horizontally to read"><code>git clone https://github.com/Ottno-Labs/ottno-terminal.git
+cd ottno-terminal
+scripts/run.sh</code></pre>
+      </div>
+      <p class="build-note">Source builds only for now. Builds are signed ad hoc, not notarized.<br>Build on the Mac where you'll use the app.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/Ottno-Labs/ottno-terminal/blob/main/docs/building.md">Read the build guide <span aria-hidden="true">↗</span></a>
+        <a class="button secondary" href="https://github.com/Ottno-Labs/ottno-terminal/blob/main/CONTRIBUTING.md">Contribute <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+  <footer class="footer wrap">
+    <div class="footer-top">
+      <a class="brand" href="https://github.com/Ottno-Labs"><span class="brand-mark"><img src="assets/ottno-stealth.svg" width="32" height="32" alt=""></span><span>Ottno Labs</span></a>
+      <nav aria-label="Footer navigation">
+        <a href="https://github.com/Ottno-Labs/ottno-terminal">Source</a>
+        <a href="https://github.com/Ottno-Labs/ottno-terminal/discussions">Discussions</a>
+        <a href="https://github.com/Ottno-Labs/ottno-terminal/security/policy">Security</a>
+        <a href="https://github.com/Ottno-Labs/ottno-terminal/blob/main/LICENSE">License</a>
+      </nav>
+    </div>
+    <p>© 2026 OttnoAI Inc. Ottno and the Ottno logo are trademarks of OttnoAI Inc.</p>
+    <p class="legal">Agent names and marks belong to their respective owners. No affiliation, sponsorship, or endorsement is implied. This site uses no analytics, cookies, or third-party embeds; GitHub Pages processes requests to serve it.</p>
+  </footer>
+</body>
+</html>
