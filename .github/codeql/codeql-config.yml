@@ -1,0 +1,7 @@
+name: "Ottno Terminal CodeQL config"
+
+# Local build output and fetched dependencies are not project source. SwiftTerm
+# is third-party code checked out by `swift build`.
+paths-ignore:
+  - .build
+  - .swiftpm
