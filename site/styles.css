@@ -44,7 +44,7 @@ h3 { font-size: 1.6rem; font-weight: 650; }
 .skip-link:focus { transform: none; }
 .header { min-height: 6rem; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 1px solid var(--separator); }
 .brand { display: inline-flex; align-items: center; gap: .8rem; max-width: 100%; text-decoration: none; font-weight: 650; font-size: 1.05rem; }
-.brand-mark { flex-shrink: 0; }
+.brand-icon { display: inline-flex; flex-shrink: 0; background: transparent; }
 .brand-secondary { font-weight: 400; color: var(--label-secondary); }
 nav { display: flex; gap: 1.4rem; align-items: center; flex-wrap: wrap; }
 nav a { display: inline-flex; gap: .5rem; align-items: center; min-height: 44px; text-decoration: none; font-size: .9rem; color: var(--label-secondary); }
@@ -137,5 +137,5 @@ code { font: .85rem/2 ui-monospace, SFMono-Regular, Consolas, monospace; }
 }
 @media (forced-colors: active) {
   .gallery-controls button[aria-pressed="true"] { border: 2px solid ButtonText; }
-  .brand-mark { forced-color-adjust: none; }
+  .brand-icon { forced-color-adjust: none; }
 }
