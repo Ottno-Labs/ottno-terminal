@@ -8,7 +8,6 @@
   --accent: #8ebcfa;
   --tint: #e9edf3;
   --on-tint: #111318;
-  --mark-surface: #e9edf3;
   --shadow: 0 28px 90px #0007;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 100%;
@@ -45,7 +44,7 @@ h3 { font-size: 1.6rem; font-weight: 650; }
 .skip-link:focus { transform: none; }
 .header { min-height: 6rem; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 1px solid var(--separator); }
 .brand { display: inline-flex; align-items: center; gap: .8rem; max-width: 100%; text-decoration: none; font-weight: 650; font-size: 1.05rem; }
-.brand-mark { flex-shrink: 0; padding: .45rem; border-radius: .65rem; background: var(--mark-surface); }
+.brand-mark { flex-shrink: 0; }
 .brand-secondary { font-weight: 400; color: var(--label-secondary); }
 nav { display: flex; gap: 1.4rem; align-items: center; flex-wrap: wrap; }
 nav a { display: inline-flex; gap: .5rem; align-items: center; min-height: 44px; text-decoration: none; font-size: .9rem; color: var(--label-secondary); }
@@ -69,9 +68,8 @@ h1 span { color: var(--label-secondary); }
 .gallery-controls button[aria-pressed="true"] { color: var(--label); background: var(--surface-raised); border-color: var(--separator); }
 .gallery-controls button:hover { color: var(--label); }
 figure { margin: 0 0 2rem; }
-.screenshot { display: block; position: relative; overflow: hidden; aspect-ratio: 1920 / 1314; border: 1px solid var(--separator); border-radius: 1rem; box-shadow: var(--shadow); background: #202631; }
-.screenshot img { width: 100%; height: 100%; object-fit: contain; }
-.image-hint { position: absolute; bottom: 1rem; right: 1rem; background: #0c0d0f; color: #f2f3f5; border: 1px solid #555; border-radius: .5rem; padding: .45rem .7rem; font-size: .75rem; }
+.screenshot { display: block; border: 1px solid var(--separator); box-shadow: var(--shadow); background: #202631; }
+.screenshot img { width: 100%; height: auto; }
 figcaption { margin-top: 1.25rem; color: var(--label-secondary); font-size: .95rem; }
 figcaption strong { color: var(--label); font-weight: 600; }
 .gallery-note { color: var(--label-secondary); font-size: .8rem; margin-top: -1rem; }
@@ -124,7 +122,6 @@ code { font: .85rem/2 ui-monospace, SFMono-Regular, Consolas, monospace; }
   .gallery-controls { gap: 0; }
   .gallery-controls button { padding-inline: .7rem; font-size: .75rem; }
   figcaption strong { display: block; }
-  .image-hint { bottom: .5rem; right: .5rem; font-size: .65rem; }
   .features, .start { padding-block: 4rem; }
   .card { padding: 1.5rem; }
   .privacy { grid-template-columns: 1fr; }
