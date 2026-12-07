@@ -1,0 +1,60 @@
+name: Bug report
+description: Something in Ottno Terminal doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Security problems don't belong here; see SECURITY.md. Terminal output, session files, and
+        screenshots can contain secrets, so check them before you paste.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a new window with ⌘N
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The commit you built, from `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: macOS 26.1
+    validations:
+      required: true
+  - type: dropdown
+    id: toolchain
+    attributes:
+      label: Toolchain
+      options:
+        - Xcode
+        - Command Line Tools only
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent CLI, if any
+      description: For navigator or agent problems, the agent and its version.
+      placeholder: Claude Code 2.1.0
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: Relevant output, with secrets removed.
+      render: text

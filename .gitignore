@@ -1,0 +1,36 @@
+.build/
+.DS_Store
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Build products and archives
+*.dSYM/
+*.dSYM.zip
+*.dmg
+*.zip
+
+# Secrets, keys, certificates, and provisioning profiles
+.env
+.env.*
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.cer
+*.crt
+*.der
+*.keychain
+*.keychain-db
+*.mobileprovision
+*.provisionprofile
+
+# Editors
+.vscode/
+.idea/
+.fleet/
+.zed/
+*.swp
+*~

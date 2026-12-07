@@ -1,0 +1,6 @@
+# Exceptions for scripts/check-no-network.sh. Ottno Terminal makes no network connections of
+# its own, so this list should stay empty.
+#
+# One entry per line, as reported by the check, followed by a reason:
+#   source:<path>:<api>  # why this use doesn't open a connection
+#   symbol:<name>        # why the binary imports it

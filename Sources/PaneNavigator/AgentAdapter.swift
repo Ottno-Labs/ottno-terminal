@@ -1,0 +1,151 @@
+import Foundation
+
+/// How an agent CLI is recognized from a pane's foreground process or its own status report.
+/// Every value is lowercased.
+public struct AgentRecognition: Equatable, Sendable {
+    /// Names of the agent's own executable.
+    public var executables: Set<String>
+    /// Script file names a JavaScript runtime runs for this agent.
+    public var hostedScripts: Set<String>
+    /// Path fragments that identify the agent's package when a runtime hosts it.
+    public var hostedPathMarkers: [String]
+    /// `app` values the agent reports over OSC 7501.
+    public var reportedApps: Set<String>
+
+    public init(
+        executables: Set<String>, hostedScripts: Set<String> = [],
+        hostedPathMarkers: [String] = [], reportedApps: Set<String> = []
+    ) {
+        self.executables = executables
+        self.hostedScripts = hostedScripts
+        self.hostedPathMarkers = hostedPathMarkers
+        self.reportedApps = reportedApps
+    }
+
+    /// Runtimes that can host an agent, so their arguments are worth inspecting.
+    static let runtimeHosts: Set<String> = ["node", "bun", "deno", "npx"]
+
+    func matches(executable: String, arguments: [String]) -> Bool {
+        let name = executable.lowercased()
+        if executables.contains(name) { return true }
+        guard Self.runtimeHosts.contains(name),
+            let script = arguments.dropFirst().first(where: { !$0.hasPrefix("-") })
+        else { return false }
+        let normalized = script.lowercased()
+        if hostedScripts.contains((normalized as NSString).lastPathComponent) { return true }
+        return hostedPathMarkers.contains { normalized.contains($0) }
+    }
+}
+
+/// Where an agent's state comes from while it runs in a pane.
+public enum AgentStateSource: Equatable, Sendable {
+    /// The agent reports its state over OSC 7501.
+    case programStatus
+    /// The agent shows its state in the terminal title. A title cannot say why the agent is
+    /// waiting or that it has finished.
+    case terminalTitle
+}
+
+/// A state read from a terminal title.
+public enum AgentTitleState: Equatable, Sendable {
+    case ready
+    case working
+    case needsAttention
+}
+
+/// Everything the navigator needs to know about one agent CLI. The status resolver, the
+/// navigator model, and the terminal reach agents only through this contract, so supporting
+/// another agent means adding one adapter and registering it in `AgentKind`.
+public protocol AgentAdapter: Sendable {
+    var kind: AgentKind { get }
+    var displayName: String { get }
+    var recognition: AgentRecognition { get }
+
+    var stateSource: AgentStateSource { get }
+
+    /// The state a sanitized terminal title shows, for agents whose state source is the title.
+    func titleState(fromTitle title: String) -> AgentTitleState?
+
+    /// Every mode the agent has, each mapped to a shared level.
+    var modes: [AgentMode] { get }
+
+    /// Whether the title the agent sets when it starts working is the operator's prompt.
+    var titleCarriesPrompt: Bool { get }
+
+    /// The part of a sanitized terminal title that says what the agent is doing.
+    func activity(fromTitle title: String) -> String?
+
+    /// The mode the command line asks for. Nil when it does not say, or says so ambiguously.
+    func launchMode(from arguments: [String]) -> AgentMode?
+
+    /// A reader for the agent's local session files, or nil when the agent has none.
+    func makeSessionReader() -> (any AgentSessionReader)?
+}
+
+extension AgentAdapter {
+    public var stateSource: AgentStateSource { .programStatus }
+    public func titleState(fromTitle title: String) -> AgentTitleState? { nil }
+    public var titleCarriesPrompt: Bool { false }
+    public func activity(fromTitle title: String) -> String? { title }
+    public func launchMode(from arguments: [String]) -> AgentMode? { nil }
+    public func makeSessionReader() -> (any AgentSessionReader)? { nil }
+}
+
+/// Lookups across every registered adapter.
+public enum AgentRegistry {
+    public static let adapters: [any AgentAdapter] = AgentKind.allCases.map(\.adapter)
+
+    public static func kind(executable: String?, arguments: [String]) -> AgentKind? {
+        guard let executable else { return nil }
+        return adapters.first {
+            $0.recognition.matches(executable: executable, arguments: arguments)
+        }?.kind
+    }
+
+    public static func kind(reportedApp: String?) -> AgentKind? {
+        guard let app = reportedApp?.lowercased() else { return nil }
+        return adapters.first { $0.recognition.reportedApps.contains(app) }?.kind
+    }
+
+    /// Whether the executable is an agent or a runtime that can host one.
+    public static func mayLaunch(executable: String?) -> Bool {
+        guard let name = executable?.lowercased() else { return false }
+        return AgentRecognition.runtimeHosts.contains(name)
+            || adapters.contains { $0.recognition.executables.contains(name) }
+    }
+}
+
+/// Flags on an agent's command line. Reading stops at `--`, and a flag given two different
+/// values is treated as saying nothing, so a mode is never guessed.
+struct LaunchFlags {
+    private let arguments: [String]
+
+    init(_ arguments: [String]) {
+        self.arguments = Array(arguments.dropFirst().prefix { $0 != "--" })
+    }
+
+    func has(_ names: String...) -> Bool {
+        arguments.contains { names.contains($0) }
+    }
+
+    enum Value: Equatable {
+        case absent
+        case one(String)
+        case conflicting
+    }
+
+    /// The value given as `--flag value` or `--flag=value`, lowercased.
+    func value(_ names: String...) -> Value {
+        var seen = Set<String>()
+        for (index, argument) in arguments.enumerated() {
+            if names.contains(argument) {
+                guard index + 1 < arguments.count else { return .conflicting }
+                seen.insert(arguments[index + 1].lowercased())
+            } else if let name = names.first(where: { argument.hasPrefix($0 + "=") }) {
+                seen.insert(String(argument.dropFirst(name.count + 1)).lowercased())
+            }
+        }
+        if seen.isEmpty { return .absent }
+        return seen.count == 1 ? .one(seen.first!) : .conflicting
+    }
+}

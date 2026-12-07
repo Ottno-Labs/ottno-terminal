@@ -1,0 +1,82 @@
+name: macOS CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Xcode 26.6 is the default on GitHub's macos-26 arm64 image (image 20261130); selecting it by
+  # path keeps an image update from changing the toolchain silently.
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Show the selected toolchain
+        run: |
+          test -d "$DEVELOPER_DIR"
+          xcode-select -p
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: Lint
+        run: swift format lint --recursive --strict Sources Tests Package.swift scripts/make-app-icon.swift
+
+      - name: Check for internal wording
+        run: |
+          scripts/tests/check-public-content-test.sh
+          scripts/check-public-content.sh
+
+      - name: Build and verify app bundle
+        run: scripts/build-app.sh
+
+      - name: Check license notices
+        run: scripts/check-notices.sh .build/OttnoTerminal.app
+
+      - name: Test the install script
+        run: scripts/tests/install-test.sh
+
+  no-network:
+    name: No network
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Show the selected toolchain
+        run: |
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: swift build --product OttnoTerminal
+
+      - name: Test the no-network check
+        run: scripts/tests/check-no-network-test.sh
+
+      - name: Check for networking code
+        run: scripts/check-no-network.sh
