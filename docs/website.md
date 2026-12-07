@@ -15,10 +15,10 @@ Serve `site/` with a local static server to preview it. Check narrow and wide sc
 dark appearance, keyboard focus, 200% text sizing, and reduced motion. The screenshot selector
 uses ordinary buttons; without JavaScript, all three views remain available.
 
-The images are optimized versions of the cropped screenshots in `docs/images/`. The supplied
-Ottno tactical stealth mark keeps its original colors and proportions on a contrasting light
-tile, including the favicon. These Ottno assets are covered by [TRADEMARKS.md](../TRADEMARKS.md);
-no new third-party artwork or app dependency is introduced.
+The images in `site/assets/` match the full, uncropped screenshots in `docs/images/`. The site
+logo and icons come from the same `scripts/make-app-icon.swift` generator used by the app.
+These Ottno assets are covered by [TRADEMARKS.md](../TRADEMARKS.md); no new third-party artwork
+or app dependency is introduced.
 
 ## Publishing
 

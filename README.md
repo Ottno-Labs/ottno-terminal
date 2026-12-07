@@ -3,7 +3,7 @@
 Ottno Terminal is a native macOS terminal that keeps several shells visible in one auto-tiling
 window, with a navigator that shows what each coding agent in them is doing.
 
-[![Ottno Terminal showing a tiled workspace with four agent panes and a navigator listing six panes](docs/images/workspace.png)](docs/images/workspace.png)
+[![Ottno Terminal showing six tiled panes and a navigator with waiting, completed, and working agents](docs/images/workspace.png)](docs/images/workspace.png)
 
 *Keep your agents in view. Select an image to see it at full size.*
 
@@ -15,10 +15,9 @@ navigator, so they're easy to find.
 
 [![The navigator highlights a Copilot question and a Kiro permission request](docs/images/needs-you.png)](docs/images/needs-you.png)
 
-**See progress at a glance.** The navigator groups waiting and completed work while showing
-which agents are still working.
+**See progress at a glance.** The navigator shows which agents are working and which are ready.
 
-[![The navigator shows one agent needing input, one done, and one working](docs/images/at-a-glance.png)](docs/images/at-a-glance.png)
+[![A full workspace showing one working agent and other panes ready](docs/images/at-a-glance.png)](docs/images/at-a-glance.png)
 
 </details>
 
