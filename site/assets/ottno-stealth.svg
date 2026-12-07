@@ -1,0 +1,37 @@
+<svg width="496" height="494" viewBox="0 0 496 494" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- OttnoAI Public Sector — Tactical Stealth: Dark grey-to-near-black, subdued low-vis -->
+<path d="M470.471 168.049C437.967 70.3153 347.921 0.0488281 241.925 0.0488281C108.548 0.0488281 0.424896 111.306 0.424896 248.549C0.424896 383.967 102.495 507.977 288.925 492.043C-0.160217 397.754 70.4249 109.549 241.925 109.549C285.762 109.549 324.306 132.844 346.489 168.049H470.471Z" fill="url(#s0)"/>
+<path d="M139.425 161.549C48.0104 351.751 222.558 442.923 411.425 433.049C411.425 433.049 369.816 465.333 327.925 478.049C188.854 470.872 27.8137 319.508 139.425 161.549Z" fill="url(#s1)"/>
+<path d="M125.433 251.339C132.756 346.382 226.474 385.415 309.925 378.549L379.264 378.299L458.604 378.049L424.491 414.049C394.991 414.216 383.145 414.049 361.925 414.049C198.997 414.049 120.052 332.93 125.433 251.339Z" fill="url(#s2)"/>
+<path d="M175.425 330.049C264.229 375.8 328.744 345.42 353.925 329.049L482.018 329.549L460.985 359.049L345.425 359.549C292.663 368.751 222.683 373.824 175.425 330.049Z" fill="url(#s3)"/>
+<path d="M266.425 345.549C325.002 333.394 351.351 307.103 366.425 288.049L493.348 289.549L477.925 310.049H361.425C343.638 324.186 314.883 343.453 266.425 345.549Z" fill="url(#s4)"/>
+<path d="M316.641 320.915C348.554 295.367 357.998 278.423 367.529 253.143L495.98 253.549L482.425 268.549L368.425 268.049C362.701 278.895 349.502 300.624 316.641 320.915Z" fill="url(#s5)"/>
+<path d="M363.925 221.549L492.77 221.549L481.871 232.049L366.855 232.35C362.831 250.906 359.22 255.35 348.925 275.549C358.415 253.739 362.04 237.628 363.925 221.549Z" fill="url(#s6)"/>
+<path d="M352.925 242.549C358.418 221.09 358.164 213.874 359.425 200.049H476.425L485.949 193.049H354.425C355.954 205.976 355.302 220.994 352.925 242.549Z" fill="url(#s7)"/>
+<defs>
+<linearGradient id="s0" x1="235.448" y1="-4.56638" x2="235.448" y2="493.429" gradientUnits="userSpaceOnUse">
+<stop stop-color="#555555"/><stop offset="1" stop-color="#111111"/>
+</linearGradient>
+<linearGradient id="s1" x1="256.756" y1="158.588" x2="256.756" y2="478.049" gradientUnits="userSpaceOnUse">
+<stop stop-color="#555555"/><stop offset="1" stop-color="#111111"/>
+</linearGradient>
+<linearGradient id="s2" x1="291.89" y1="249.817" x2="291.89" y2="414.123" gradientUnits="userSpaceOnUse">
+<stop stop-color="#555555"/><stop offset="1" stop-color="#111111"/>
+</linearGradient>
+<linearGradient id="s3" x1="328.722" y1="328.705" x2="328.722" y2="365.802" gradientUnits="userSpaceOnUse">
+<stop stop-color="#555555"/><stop offset="1" stop-color="#111111"/>
+</linearGradient>
+<linearGradient id="s4" x1="379.886" y1="287.511" x2="379.886" y2="345.549" gradientUnits="userSpaceOnUse">
+<stop stop-color="#555555"/><stop offset="1" stop-color="#111111"/>
+</linearGradient>
+<linearGradient id="s5" x1="406.31" y1="252.509" x2="406.31" y2="320.915" gradientUnits="userSpaceOnUse">
+<stop stop-color="#555555"/><stop offset="1" stop-color="#111111"/>
+</linearGradient>
+<linearGradient id="s6" x1="420.847" y1="221.044" x2="420.847" y2="275.549" gradientUnits="userSpaceOnUse">
+<stop stop-color="#555555"/><stop offset="1" stop-color="#111111"/>
+</linearGradient>
+<linearGradient id="s7" x1="419.437" y1="192.586" x2="419.437" y2="242.549" gradientUnits="userSpaceOnUse">
+<stop stop-color="#555555"/><stop offset="1" stop-color="#111111"/>
+</linearGradient>
+</defs>
+</svg>

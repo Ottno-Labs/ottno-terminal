@@ -101,6 +101,7 @@ Xcode, `OTTNO_BUNDLE_ID` and `OTTNO_VERSION`, and Gatekeeper.
 
 ## Documentation
 
+- [Public landing page source and deployment](docs/website.md)
 - [Product specification](docs/spec.md), [tile layout](docs/layout.md), and
   [keyboard shortcuts](docs/keyboard-shortcuts.md)
 - [Build guide](docs/building.md), [development guide](docs/development.md),
