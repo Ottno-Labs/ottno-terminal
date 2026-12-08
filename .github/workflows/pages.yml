@@ -30,6 +30,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test the site HTML checks
+        run: node --test scripts/tests/check-site.test.mjs
       - name: Check the static site
         run: node scripts/check-site.mjs
       - name: Upload only the public website
