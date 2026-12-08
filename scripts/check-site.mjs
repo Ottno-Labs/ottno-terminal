@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir, lstat } from "node:fs/promises";
 import { dirname, resolve, relative, extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertNoInlineScripts } from "./html-checks.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../site");
 const allowed = new Set([".html", ".css", ".js", ".svg", ".jpg", ".png", ".txt", ".xml"]);
@@ -27,9 +28,7 @@ assert(html.includes('lang="en"'), "Declare the page language");
 assert(html.includes('name="viewport"'), "Keep the page responsive");
 assert(!/<(?:iframe|form|object|embed)\b/i.test(html), "No embeds or data collection");
 assert(!/\son\w+\s*=|\sstyle\s*=/i.test(html), "No inline handlers or styles");
-for (const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
-  assert.equal(script[1].trim(), "", "No inline scripts");
-}
+assertNoInlineScripts(html);
 const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
 assert(policy, "Set a content security policy");
 for (const directive of [
