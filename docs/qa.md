@@ -55,7 +55,8 @@ checks on the PR's current head.
 ## Navigator
 
 Use a disposable folder and a real session of each agent (Copilot CLI, Claude Code, Codex,
-Antigravity CLI, and Kiro CLI) in each state; do not record prompts or private paths in findings.
+Antigravity CLI, Kiro CLI, and OpenCode) in each state; do not record prompts or private paths
+in findings.
 
 - Open several panes. In some run `copilot`, `copilot --plan`, and `copilot --autopilot`; leave
   others as plain shells. Check each card's agent and mode, state, intent, folder, branch, and
@@ -83,11 +84,18 @@ Antigravity CLI, and Kiro CLI) in each state; do not record prompts or private p
   header chip and ring match, the Dock badge counts it, and answering it clears all three.
 - Let an agent finish while another pane has focus. Check **Ready to review**, then focus the pane
   and confirm it clears only while the window is active.
-- Repeat the three checks above with `claude`, `codex`, `agy`, and `kiro-cli`, using the mode
-  flags in [agent support](agents.md). Each pane header and card names its agent and shows the
-  agent's own mode name, or the shared level for Codex's approval and sandbox pairs and Claude
-  Code's Bypass Permissions, with both in the tooltip. A Kiro CLI card stays at
+- Repeat the three checks above with `claude`, `codex`, `agy`, `kiro-cli`, and `opencode`, using
+  the mode flags in [agent support](agents.md). Each pane header and card names its agent and
+  shows the agent's own mode name, or the shared level for Codex's approval and sandbox pairs and
+  Claude Code's Bypass Permissions, with both in the tooltip. A Kiro CLI card stays at
   **Ready** until its workspace is trusted and a signed-in session starts.
+- Start `opencode` and type a prompt. The card should say **Working**, take the session's title
+  as its name once OpenCode titles the window `OC | …`, and say **Done** when the turn ends,
+  since OpenCode reports only Ready. Make it ask a question and run two sessions in tabs, and
+  note what the card shows. Start `opencode --auto`, and separately set the permission setting
+  to auto accept in OpenCode's settings: the header and card should show **OpenCode · Auto
+  Accept**, the second within about 30 seconds. Note whether the brief permission request that
+  Auto Accept answers makes the card, the ring, or the Dock badge flicker.
 - With session files on, start each of `claude`, `codex`, `agy`, and `kiro-cli` in its own pane
   and type a first prompt. Within about 20 seconds each card's intent should show that prompt,
   and it should stay after later prompts. For Codex, Antigravity CLI, and Kiro CLI also note

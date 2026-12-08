@@ -63,6 +63,10 @@ public protocol AgentAdapter: Sendable {
 
     var stateSource: AgentStateSource { get }
 
+    /// Whether the agent reports `done` over OSC 7501 when a turn ends. An agent that reports
+    /// `idle` instead has the end of a turn shown as Done until its next turn, as a title is.
+    var reportsDone: Bool { get }
+
     /// The state a sanitized terminal title shows, for agents whose state source is the title.
     func titleState(fromTitle title: String) -> AgentTitleState?
 
@@ -75,6 +79,10 @@ public protocol AgentAdapter: Sendable {
     /// The part of a sanitized terminal title that says what the agent is doing.
     func activity(fromTitle title: String) -> String?
 
+    /// The session's name, for an agent that titles the terminal with it. Nil when the title
+    /// names no session. A name read from a session file outranks it.
+    func sessionName(fromTitle title: String) -> String?
+
     /// The mode the command line asks for. Nil when it does not say, or says so ambiguously.
     func launchMode(from arguments: [String]) -> AgentMode?
 
@@ -84,9 +92,11 @@ public protocol AgentAdapter: Sendable {
 
 extension AgentAdapter {
     public var stateSource: AgentStateSource { .programStatus }
+    public var reportsDone: Bool { true }
     public func titleState(fromTitle title: String) -> AgentTitleState? { nil }
     public var titleCarriesPrompt: Bool { false }
     public func activity(fromTitle title: String) -> String? { title }
+    public func sessionName(fromTitle title: String) -> String? { nil }
     public func launchMode(from arguments: [String]) -> AgentMode? { nil }
     public func makeSessionReader() -> (any AgentSessionReader)? { nil }
 }

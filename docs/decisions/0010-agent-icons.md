@@ -2,8 +2,9 @@
 
 Date: 2026-12-06
 
-Status: implemented for Copilot CLI, Claude Code, Codex, Antigravity CLI, and Kiro CLI. The
-icons are checked by tests and reference renders; "Still to check by hand" lists the rest.
+Status: implemented for Copilot CLI, Claude Code, Codex, Antigravity CLI, Kiro CLI, and OpenCode
+([decision 0012](0012-opencode.md) added OpenCode's). The icons are checked by tests and
+reference renders; "Still to check by hand" lists the rest.
 
 ## Decision
 
@@ -16,7 +17,7 @@ icons are decorative inside a chip that is already labeled, so VoiceOver skips t
 
 ## Source
 
-All five icons come from [Lobe Icons](https://github.com/lobehub/lobe-icons), MIT, pinned at
+Every icon comes from [Lobe Icons](https://github.com/lobehub/lobe-icons), MIT, pinned at
 commit `5034719d101444e1e5931831bdc1a858c9111f8a` (folder `packages/static-svg/icons/`). One set
 gives every agent the same 24 x 24 monochrome style, single path, and even-odd fill. Each vendor's
 own mark would differ in size, weight, and color. GitHub's Octicons Copilot mark is also MIT, but
@@ -32,6 +33,7 @@ Each icon names the CLI product that runs in the pane, not its company:
 - Codex uses the Codex mark (`codex.svg`), not the OpenAI logo.
 - Copilot CLI uses the GitHub Copilot mark (`githubcopilot.svg`).
 - Antigravity CLI and Kiro CLI use their product marks (`antigravity.svg`, `kiro.svg`).
+- OpenCode uses its frame logo (`opencode.svg`), not its wordmark (`opencode-text.svg`).
 
 ## Monochrome template images
 
@@ -76,7 +78,7 @@ much the agent may do, the same for every agent, and the one that marks Unrestri
 ## What was verified
 
 - `AgentIconTests` checks that every agent has its own artwork rather than the fallback, that
-  each image is a valid 24 x 24 template image named for the agent, and that the five drawings
+  each image is a valid 24 x 24 template image named for the agent, and that the drawings
   differ. It draws each icon at 48 x 48 pixels and checks its coverage and points that the
   upstream shape fills or leaves empty: the eyes and goggles, the `>_` cutout, the eye slots, and
   the area under the arch. With the arc flags left compact, the Codex points fail.

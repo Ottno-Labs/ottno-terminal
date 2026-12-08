@@ -1,34 +1,38 @@
 # Agent support
 
-The navigator recognizes five agent CLIs. Each one plugs in through the same adapter contract,
+The navigator recognizes six agent CLIs. Each one plugs in through the same adapter contract,
 so every card uses the same states, the same five mode levels, and the same shortcuts.
 [Decision 0008](decisions/0008-agent-adapters.md) records why and what was verified,
-[decision 0009](decisions/0009-agent-session-readers.md) covers the session readers, and
-[decision 0010](decisions/0010-agent-icons.md) covers the agents' icons.
+[decision 0009](decisions/0009-agent-session-readers.md) covers the session readers,
+[decision 0010](decisions/0010-agent-icons.md) covers the agents' icons, and
+[decision 0012](decisions/0012-opencode.md) covers OpenCode.
 
 ## What each agent shows
 
-| | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI |
-| :- | :- | :- | :- | :- | :- |
-| Recognized as | `copilot` | `claude` | `codex` | `agy` or `antigravity` | `kiro-cli`, or `kiro-cli-chat` and its `bun`/`node` runtime processes |
-| State comes from | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report, then its rollout file | OSC 7501 report | OSC 7501 report, then its session file |
-| Says why it is waiting | Yes | As reported | Yes | As reported | As reported |
-| Done | Reported | Reported | Reported | Reported | Reported |
-| Mode from launch flags | Yes | Yes | When both the approval and sandbox flags are given | Yes, except Default | Only `chat -a` and `--cloud` |
-| Mode after a change, and the configured default | Yes | From its transcript after each turn | Plan as soon as it is chosen, approvals and sandbox after each turn, and the default from `config.toml` | Not recorded in a file it can read | Plan and Spec agent modes; no default |
-| Intent (first prompt) | Yes | Yes | Yes | Yes | Yes |
-| Session name | Yes | Not yet | Not yet | Not yet | When the operator set the title |
+| | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI | OpenCode |
+| :- | :- | :- | :- | :- | :- | :- |
+| Recognized as | `copilot` | `claude` | `codex` | `agy` or `antigravity` | `kiro-cli`, or `kiro-cli-chat` and its `bun`/`node` runtime processes | `opencode`, or `opencode.exe` from npm |
+| State comes from | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report, then its rollout file | OSC 7501 report | OSC 7501 report, then its session file | OSC 7501 report |
+| Says why it is waiting | Yes | As reported | Yes | As reported | As reported | Yes |
+| Done | Reported | Reported | Reported | Reported | Reported | When a turn ends, since it reports Ready instead |
+| Mode from launch flags | Yes | Yes | When both the approval and sandbox flags are given | Yes, except Default | Only `chat -a` and `--cloud` | Only `--auto` and its aliases |
+| Mode after a change, and the configured default | Yes | From its transcript after each turn | Plan as soon as it is chosen, approvals and sandbox after each turn, and the default from `config.toml` | Not recorded in a file it can read | Plan and Spec agent modes; no default | Auto Accept from `cli.json`, within about 30 seconds; not Plan |
+| Intent (first prompt) | Yes | Yes | Yes | Yes | Yes | No |
+| Session name | Yes | Not yet | Not yet | Not yet | When the operator set the title | From the window title |
 
 "Not yet" means the navigator does not read that detail yet. Session files are read for every
-agent, only for the session the pane's own process owns. The Claude Code, Codex, Antigravity CLI,
-and Kiro CLI readers were run against a test Mac's own files but have not been checked against live
-sessions yet ([decision 0009](decisions/0009-agent-session-readers.md)). The operator's own pane
-name and intent note work for every agent.
+agent except OpenCode, only for the session the pane's own process owns. OpenCode keeps its
+sessions in a SQLite database that is never opened, so its card has no first prompt; its reader
+reads only its permission setting. The Claude Code, Codex, Antigravity CLI, and Kiro CLI readers
+were run against a test Mac's own files but have not been checked against live sessions yet
+([decision 0009](decisions/0009-agent-session-readers.md)). The operator's own pane name and
+intent note work for every agent.
 
 The state rows for Claude Code, Codex, Antigravity CLI, and Kiro CLI follow the OSC 7501
 protocol and vendor code or notes. Not every state has been watched in a live turn yet;
 decision 0008 lists what has. Before a workspace is trusted or signed in, Kiro CLI has no
-active session and its card stays at Ready.
+active session and its card stays at Ready. OpenCode's working, permission, and end-of-turn
+states were watched in a live pane ([decision 0012](decisions/0012-opencode.md)).
 
 ## Mode levels
 
@@ -47,13 +51,13 @@ the mode's words, the badge shows only the agent's icon, the mode's symbol, and 
 name. The header and the card get this from the shared status, so a new adapter's modes appear
 there without view changes.
 
-| Level | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI |
-| :- | :- | :- | :- | :- | :- |
-| Ask first | Interactive | Manual | On request, read-only | Default | Default |
-| Plan | Plan | Plan | Plan | Plan | Plan, Spec |
-| Auto-edit | | Accept Edits | On request, workspace-write | Accept Edits | |
-| Autonomous | Autopilot | Auto, Don't Ask | Never ask (read-only or workspace-write), Approve for me | Auto | Cloud sandbox (`--cloud`) |
-| Unrestricted | | Bypass Permissions | Never ask with full access, Bypass approvals and sandbox | Always Proceed | Trust all tools (`-a`) |
+| Level | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI | OpenCode |
+| :- | :- | :- | :- | :- | :- | :- |
+| Ask first | Interactive | Manual | On request, read-only | Default | Default | |
+| Plan | Plan | Plan | Plan | Plan | Plan, Spec | |
+| Auto-edit | | Accept Edits | On request, workspace-write | Accept Edits | | |
+| Autonomous | Autopilot | Auto, Don't Ask | Never ask (read-only or workspace-write), Approve for me | Auto | Cloud sandbox (`--cloud`) | |
+| Unrestricted | | Bypass Permissions | Never ask with full access, Bypass approvals and sandbox | Always Proceed | Trust all tools (`-a`) | Auto Accept (`--auto`) |
 
 A command line that does not settle the mode, or gives conflicting flags, claims no mode. Unless
 a session file supplies one, the header and card then show only the agent's name. A mode a
@@ -70,6 +74,13 @@ and `--cloud` claim nothing next to `--agent`, a resume flag (`-r`, `--resume`, 
 `mcp`), or `chat` flags that do not enter a chat (`--sessions`, `-l`/`--list-sessions`,
 `--list-models`, `-d`/`--delete-session`).
 
+OpenCode's `--auto`, `--yolo`, and `--dangerously-skip-permissions` all select Auto Accept,
+for the interface or `run`; other subcommands (such as `mini` or `serve`) claim nothing.
+Without the flag, `session.permissions` set to `autoaccept` in its `cli.json` selects it, and
+OpenCode applies a change to that setting at once. Its default, `prompt`, claims no mode, because
+how often it asks depends on permission rules that are not read. The plan agent, chosen with
+Tab, is not recorded anywhere the navigator can read, so Plan is not shown.
+
 ## Adding an agent
 
 1. Add a case to `AgentKind` in `Sources/PaneNavigator/AgentStatus.swift` and return its adapter.
@@ -77,8 +88,11 @@ and `--cloud` claim nothing next to `--agent`, a resume flag (`-r`, `--resume`, 
    - how the agent is recognized: executable names, script names and package paths when a
      JavaScript runtime hosts it, and the `app` name it reports;
    - where its state comes from, and the title-to-state mapping if that is the window title;
+   - whether its OSC 7501 reports include `done` (`reportsDone`); one that reports only `idle`
+     when a turn ends has that shown as Done until its next turn;
    - its modes, each mapped to a shared level, and how its launch flags select one;
-   - title rules: what part of the title is activity and whether the first title is the prompt;
+   - title rules: what part of the title is activity, whether the first title is the prompt,
+     and whether the title names the session (`sessionName(fromTitle:)`);
    - a session reader, if it has local session files, and how it ties the pane's process to
      exactly one session: a file named after the process ID (Copilot CLI, Claude Code), the one
      session file the process holds open (Codex, Antigravity CLI), or a lease that names the
@@ -122,11 +136,13 @@ How each reader ties a pane's process to one session:
 | Codex | The one `sessions/**/rollout-*.jsonl` the process holds open | First prompt, Plan, approvals and sandbox per turn, turn state, configured default |
 | Antigravity CLI | The one `presence/<conversation>.lock` the process holds open | First prompt, from the shared `history.jsonl` |
 | Kiro CLI | The one `session-leases/<session>.lease` whose `pid`, `parentPid`, or a parent at most three levels above `parentPid` is the pane's process | First prompt, Plan or Spec, turn state, a title the operator set |
+| OpenCode | None: its sessions are in a SQLite database its background service owns | Nothing; `cli.json` supplies only the configured default |
 
-Readers never open SQLite databases, Claude Code's `.key` files, or anything outside the
-agent's own folder, and they keep no value from a Kiro CLI lease other than its two process IDs.
-`COPILOT_HOME`, `CLAUDE_CONFIG_DIR`, and `CODEX_HOME` move a folder only when Ottno itself starts
-with them; one set only in a shell profile reaches the agent but not Ottno.
+Readers never open SQLite databases (including OpenCode's `opencode.db`), Claude Code's `.key`
+files, or anything outside the agent's own folder, and they keep no value from a Kiro CLI lease
+other than its two process IDs. `COPILOT_HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
+`OPENCODE_CONFIG_DIR`, and `XDG_CONFIG_HOME` move a folder only when Ottno itself starts with
+them; one set only in a shell profile reaches the agent but not Ottno.
 
 The navigator model looks a pane's agent up again, at most every 15 seconds, for as long as the
 agent runs without a session, so a session that appears long after launch is still found. The

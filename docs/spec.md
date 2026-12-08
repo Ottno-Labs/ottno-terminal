@@ -50,18 +50,19 @@ must gain or lose a row.
   Panes that need an answer are listed first, then finished work to review.
   The Dock badge counts panes that need you across all windows. ⌃⌘S shows or hides the navigator
   and ⇧⌘U jumps to the next pane that needs you.
-- Copilot CLI, Claude Code, Codex, Antigravity CLI, and Kiro CLI are recognized through one
-  adapter contract and share those states and five mode levels: Ask first, Plan, Auto-edit,
+- Copilot CLI, Claude Code, Codex, Antigravity CLI, Kiro CLI, and OpenCode are recognized through
+  one adapter contract and share those states and five mode levels: Ask first, Plan, Auto-edit,
   Autonomous, and Unrestricted. Agent state comes from the agent's own terminal status report,
   then its window title, then its session files, then the foreground process.
   [Agent support](agents.md) lists what each agent shows; see decisions
   [0007](decisions/0007-pane-navigator.md), [0008](decisions/0008-agent-adapters.md),
-  [0009](decisions/0009-agent-session-readers.md), and [0010](decisions/0010-agent-icons.md).
+  [0009](decisions/0009-agent-session-readers.md), [0010](decisions/0010-agent-icons.md), and
+  [0012](decisions/0012-opencode.md).
 - Operators can name a pane and write an intent note. Both are saved with the layout. Prompts
   and other terminal-supplied text are shown only in the navigator and are never saved,
   logged, or sent in notifications. Session files are read for Copilot CLI, Claude Code, Codex,
-  Antigravity CLI, and Kiro CLI, only for the session a pane's own process owns, and that can be
-  turned off in Settings.
+  Antigravity CLI, and Kiro CLI, only for the session a pane's own process owns, and OpenCode's
+  permission setting is read from its settings file. All of that can be turned off in Settings.
 - A read-only accessibility text area exposes the visible terminal and selected text, including
   potentially sensitive content, independently of the announcement setting. Selection ranges
   and accessibility-driven selection are not supported.

@@ -103,6 +103,62 @@ private func copilotSignals(
     #expect(waiting.source == .terminalProtocol)
 }
 
+@Test func openCodeReadsItsReportsTitleAndAutoAcceptFlag() {
+    #expect(AgentKind(executable: "opencode") == .opencode)
+    #expect(AgentKind(executable: "opencode.exe") == .opencode)
+    #expect(AgentKind(reportedApp: "opencode") == .opencode)
+    #expect(AgentKind(executable: "open") == nil)
+    #expect(AgentKind(executable: "node", arguments: ["node", "/x/bin/opencode"]) == nil)
+
+    // The records and titles OpenCode 2.4.6 sent in one session, in order.
+    func resolve(
+        _ state: ReportedProgramStatus.State, _ reason: ReportedProgramStatus.Kind? = nil,
+        message: String? = nil, title: String, after previous: PaneStatus?,
+        arguments: [String] = ["opencode"]
+    ) -> PaneStatus {
+        PaneStatus.resolve(
+            PaneSignals(
+                foregroundExecutable: "opencode", foregroundPID: 4242,
+                foregroundArguments: arguments, terminalTitle: title,
+                reportedStatus: ReportedProgramStatus(
+                    app: "opencode", state: state, kind: reason, message: message)),
+            previous: previous, now: now)
+    }
+    let home = resolve(.idle, title: "OpenCode", after: nil)
+    #expect(home.kind == .agent(.opencode))
+    #expect(home.label == "Ready")
+    #expect(home.sessionName == nil)
+    #expect(home.agentLabel == "OpenCode")
+
+    let untitled = resolve(.working, title: "OpenCode", after: home)
+    #expect(untitled.label == "Working")
+    #expect(untitled.sessionName == nil)
+    let working = resolve(.working, title: "OC | Fix the login test", after: untitled)
+    #expect(working.sessionName == "Fix the login test")
+    #expect(working.activity == nil)
+    #expect(
+        NavigatorEntry(id: PaneID(1), number: 1, workingDirectory: "/tmp/app", status: working)
+            .displayTitle == "Fix the login test")
+
+    let waiting = resolve(
+        .blocked, .permission, message: "Permission needs input",
+        title: "OC | Fix the login test", after: working)
+    #expect(waiting.label == "Needs permission")
+    #expect(waiting.message == "Permission needs input")
+    #expect(waiting.attentionLevel == .urgent)
+
+    let answered = resolve(.working, title: "OC | Fix the login test", after: waiting)
+    let finished = resolve(.idle, title: "OC | Fix the login test", after: answered)
+    #expect(finished.label == "Done")
+    #expect(finished.attentionLevel == .review)
+    #expect(finished.sessionName == "Fix the login test")
+
+    let auto = resolve(.idle, title: "OpenCode", after: nil, arguments: ["opencode", "--auto"])
+    #expect(auto.mode == OpenCodeAdapter.autoAccept)
+    #expect(auto.agentLabel == "OpenCode · Auto Accept")
+    #expect(auto.agentDetail == "OpenCode unrestricted mode (Auto Accept)")
+}
+
 @Test func launchArgumentsSelectModeWithPlanTakingPrecedence() {
     func mode(_ arguments: String...) -> AgentMode? {
         CopilotLaunchArguments.mode(from: ["copilot"] + arguments)

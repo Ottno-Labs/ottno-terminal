@@ -5,11 +5,11 @@ import PaneNavigator
 // Copyright (c) 2023 LobeHub; see ThirdPartyLicenses/lobe-icons-MIT.txt. The path data is from
 // packages/static-svg/icons/ at commit 5034719d101444e1e5931831bdc1a858c9111f8a:
 // githubcopilot.svg (Copilot), claudecode.svg (Claude Code), codex.svg (Codex),
-// antigravity.svg (Antigravity), and kiro.svg (Kiro). The only change is that each arc command's
-// large-arc and sweep flags are written as separate numbers, as in "0 0 1 3.046" for "013.046",
-// because AppKit's SVG parser misreads the compact form. The data is split into pieces at
-// command or parameter boundaries to fit the line length; the spaces that join them do not
-// change the path.
+// antigravity.svg (Antigravity), kiro.svg (Kiro), and opencode.svg (OpenCode). The only change
+// is that each arc command's large-arc and sweep flags are written as separate numbers, as in
+// "0 0 1 3.046" for "013.046", because AppKit's SVG parser misreads the compact form. The data
+// is split into pieces at command or parameter boundaries to fit the line length; the spaces
+// that join them do not change the path.
 
 /// Each agent's own icon: monochrome template images, so they take the label color and follow
 /// light, dark, and profile appearances like SF Symbols do.
@@ -68,6 +68,7 @@ enum AgentIcons {
         case .codex: codexPath
         case .antigravity: antigravityPath
         case .kiro: kiroPath
+        case .opencode: openCodePath
         }
     }
 
@@ -150,4 +151,7 @@ enum AgentIcons {
         "m4.08 0a.92.92 0 0 0-.81.428c-.217.323-.33.825-.33 1.462 0 .705.15 1.89 1.14 1.89h.008",
         "c.757 0 1.215-.705 1.215-1.89 0-.622-.128-1.125-.368-1.455a1.014 1.014 0 0 0-.855-.435z",
     ].joined(separator: " ")
+
+    /// opencode.svg, which has no arcs.
+    private static let openCodePath = "M16 6H8v12h8V6zm4 16H4V2h16v20z"
 }

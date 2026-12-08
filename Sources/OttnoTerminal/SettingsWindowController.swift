@@ -172,7 +172,7 @@ final class SettingsWindowController: NSWindowController {
                 densityRow,
                 navigatorSessionFilesButton,
                 descriptionLabel(
-                    "Reads the session files of Copilot CLI, Claude Code, Codex, Antigravity CLI and Kiro CLI in ~/.copilot, ~/.claude, ~/.codex, ~/.gemini/antigravity-cli and ~/.kiro on this Mac, and checks which of them each agent has open, to show each agent's first prompt, mode and turn state. Nothing is written, saved or sent anywhere. Without it, the navigator relies on terminal signals alone. A folder moved with COPILOT_HOME, CLAUDE_CONFIG_DIR or CODEX_HOME is found only when Ottno itself starts with that variable set, not when only your shell profile sets it."
+                    "Reads the session files of Copilot CLI, Claude Code, Codex, Antigravity CLI and Kiro CLI in ~/.copilot, ~/.claude, ~/.codex, ~/.gemini/antigravity-cli and ~/.kiro on this Mac, and checks which of them each agent has open, to show each agent's first prompt, mode and turn state. For OpenCode it reads only its permission setting in ~/.config/opencode/cli.json. Nothing is written, saved or sent anywhere. Without it, the navigator relies on terminal signals alone. A folder moved with COPILOT_HOME, CLAUDE_CONFIG_DIR, CODEX_HOME, OPENCODE_CONFIG_DIR or XDG_CONFIG_HOME is found only when Ottno itself starts with that variable set, not when only your shell profile sets it."
                 ),
             ])
         window.contentViewController = tabs

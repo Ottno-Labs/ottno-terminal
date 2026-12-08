@@ -83,6 +83,30 @@ private let launchFixtures: [AgentKind: [(arguments: [String], mode: String?)]] 
         (["chat", "--resume-picker", "-a"], nil), (["--resume-picker", "--cloud"], nil),
         (["--list", "--cloud"], nil), (["chat", "--", "-a"], nil),
     ],
+    .opencode: [
+        (["--auto"], "Auto Accept"), (["--yolo"], "Auto Accept"),
+        (["--dangerously-skip-permissions"], "Auto Accept"),
+        (["~/project", "--auto"], "Auto Accept"), (["--auto", "."], "Auto Accept"),
+        (["-c", "--auto"], "Auto Accept"), (["--standalone", "--auto"], "Auto Accept"),
+        (["-s", "mini", "--auto"], "Auto Accept"),
+        (["--prompt", "serve", "--auto"], "Auto Accept"),
+        (["--server=https://example.com", "--auto"], "Auto Accept"),
+        (["run", "--auto", "fix the build"], "Auto Accept"), (["run", "fix the build"], nil),
+        (["mini", "--auto"], nil), (["serve", "--auto"], nil), (["acp", "--auto"], nil),
+        (["session", "list", "--auto"], nil), (["--auto", "--help"], nil), (["-h", "--auto"], nil),
+        (["--version", "--auto"], nil), (["--completions", "zsh", "--auto"], nil),
+        (["--wizard", "--auto"], nil), (["--auto=false"], nil), (["--", "--auto"], nil),
+        (["--standalone"], nil), (["-c"], nil),
+    ],
+]
+
+/// Titles and the session each one names, for agents that title the terminal with a session.
+private let sessionTitleFixtures: [AgentKind: [(title: String, name: String?)]] = [
+    .opencode: [
+        ("OC | Fix the login test", "Fix the login test"),
+        ("OC | Refactor the session reader for long…", "Refactor the session reader for long…"),
+        ("OpenCode", nil), ("OC | ", nil), ("Fix the login test", nil),
+    ]
 ]
 
 /// Titles and the state each one shows, for agents whose state source is the title.
@@ -293,4 +317,59 @@ func titleStateInfersDoneAndNeverGuessesWhyTheAgentWaits(kind: AgentKind) throws
         previous: nil, now: now)
     #expect(other.kind == .command("vim"))
     #expect(other.attentionLevel == .none)
+}
+
+@Test(arguments: AgentKind.allCases)
+func theEndOfATurnReadsAsDoneWhetherOrNotTheAgentReportsIt(kind: AgentKind) {
+    func resolve(
+        _ state: ReportedProgramStatus.State, _ reason: ReportedProgramStatus.Kind? = nil,
+        after previous: PaneStatus?
+    ) -> PaneStatus {
+        PaneStatus.resolve(
+            signals(for: kind, state: state, reason: reason), previous: previous, now: now)
+    }
+    let adapter = kind.adapter
+    let started = resolve(.idle, after: nil)
+    #expect(started.label == "Ready")
+    let working = resolve(.working, after: started)
+    let ended = resolve(adapter.reportsDone ? .done : .idle, after: working)
+    #expect(ended.label == "Done")
+    #expect(ended.attentionLevel == .review)
+    #expect(ended.source == .terminalProtocol)
+
+    let idleAfterWork = resolve(.idle, after: working)
+    guard !adapter.reportsDone else {
+        // An agent that reports done means idle as ready.
+        #expect(idleAfterWork.label == "Ready")
+        return
+    }
+    // Done stays until the next turn, also once it has been seen.
+    let seen = resolve(.idle, after: ended.marked(acknowledged: true))
+    #expect(seen.label == "Done")
+    #expect(seen.attentionLevel == .none)
+    #expect(resolve(.working, after: seen).label == "Working")
+    // A wait that ends without more work is also the end of a turn.
+    let waiting = resolve(.blocked, .permission, after: working)
+    #expect(resolve(.idle, after: waiting).label == "Done")
+    // Another process of the same agent starts ready.
+    var restarted = signals(for: kind, state: .idle)
+    restarted.foregroundPID = 9
+    #expect(PaneStatus.resolve(restarted, previous: working, now: now).label == "Ready")
+}
+
+@Test(arguments: AgentKind.allCases)
+func onlyAgentsThatTitleTheTerminalWithASessionNameIt(kind: AgentKind) {
+    let adapter = kind.adapter
+    let fixtures = sessionTitleFixtures[kind] ?? []
+    let others = sessionTitleFixtures.filter { $0.key != kind }.values.joined()
+    for (title, name) in fixtures + others.map({ ($0.title, nil) }) {
+        #expect(adapter.sessionName(fromTitle: title) == name, "\(kind) \(title)")
+        let status = PaneStatus.resolve(
+            signals(for: kind, state: .working, title: title), previous: nil, now: now)
+        #expect(status.sessionName == name, "\(kind) \(title)")
+    }
+    // A name the session files record outranks the title.
+    var recorded = signals(for: kind, state: .idle, title: fixtures.first?.title)
+    recorded.session = AgentSessionDetails(sessionID: "s", name: "Release")
+    #expect(PaneStatus.resolve(recorded, previous: nil, now: now).sessionName == "Release")
 }
