@@ -34,7 +34,8 @@ app, to the SwiftTerm library it uses, or to the built binary.
 ### What Ottno Terminal reads on your Mac
 
 - **Agent session files.** To show each agent's first prompt, mode, and whether it is working or
-  waiting, the navigator reads the session the pane's own agent has open in one of these folders:
+  waiting, the navigator reads the session the pane's own agent has open in one of these folders,
+  or for OpenCode a settings file:
 
   | Folder | Agent |
   |---|---|
@@ -43,11 +44,14 @@ app, to the SwiftTerm library it uses, or to the built binary.
   | `~/.codex` | Codex |
   | `~/.gemini/antigravity-cli` | Antigravity CLI |
   | `~/.kiro` | Kiro CLI |
+  | `~/.config/opencode/cli.json` | OpenCode, only its permission setting |
 
-  The first prompt you gave the agent appears on the pane's card, so anyone who can see your
-  screen can read it. Nothing is written to these folders, saved, or sent anywhere. This is on by
-  default; turn off **Settings > Navigator > Read agent session details** and the navigator uses
-  only what the terminal itself reports. [Agent support](docs/agents.md) has the details.
+  OpenCode keeps its sessions in a database the app never opens, so its cards show no first
+  prompt. The first prompt you gave any other agent appears on the pane's card, so anyone who
+  can see your screen can read it. Nothing is written to these folders, saved, or sent anywhere.
+  This is on by default; turn off **Settings > Navigator > Read agent session details** and the
+  navigator uses only what the terminal itself reports. [Agent support](docs/agents.md) has the
+  details.
 - **Process information** about each pane's shell and the programs it runs: names, arguments,
   working folders, open file paths, and parent processes. This identifies agents and sets pane
   titles.
@@ -72,9 +76,9 @@ output are not restored.
 The navigator on the left lists every pane with its name, intent, the agent running in it and its
 mode (for example **Copilot · Plan**), and whether the agent is working, done, or needs you. Agent
 pane headers show the agent's icon and mode as well. It recognizes Copilot CLI, Claude Code,
-Codex, Antigravity CLI, and Kiro CLI. By default it appears when an agent is present. Use ⌃⌘S to
-keep it shown or hidden, or View > Show Navigator Automatically to restore that behavior. Jump to
-the next waiting pane with ⇧⌘U.
+Codex, Antigravity CLI, Kiro CLI, and OpenCode. By default it appears when an agent is present.
+Use ⌃⌘S to keep it shown or hidden, or View > Show Navigator Automatically to restore that
+behavior. Jump to the next waiting pane with ⇧⌘U.
 
 Secure Keyboard Entry and completion notifications can be turned on in Settings. Accessibility
 Settings can announce recent output from the focused pane. Accessibility selection ranges and
@@ -129,6 +133,6 @@ Third-party code and artwork are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_
 Ottno and the Ottno logo are trademarks of OttnoAI Inc.; [TRADEMARKS.md](TRADEMARKS.md) explains
 how forks can use them. GitHub Copilot is a trademark of GitHub, Inc. Claude and Claude Code are
 trademarks of Anthropic, PBC. Codex is a trademark of OpenAI. Antigravity is a trademark of Google
-LLC. Kiro is a trademark of Amazon.com, Inc. or its affiliates. Ottno Terminal uses these names
-and icons only to identify which agent runs in a pane. Ottno Terminal and OttnoAI are not
-affiliated with, sponsored by, or endorsed by these companies.
+LLC. Kiro is a trademark of Amazon.com, Inc. or its affiliates. OpenCode is a trademark of
+Anomaly. Ottno Terminal uses these names and icons only to identify which agent runs in a pane.
+Ottno Terminal and OttnoAI are not affiliated with, sponsored by, or endorsed by these companies.

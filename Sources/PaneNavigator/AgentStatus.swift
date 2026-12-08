@@ -8,6 +8,7 @@ public enum AgentKind: String, Equatable, Sendable, CaseIterable {
     case codex
     case antigravity
     case kiro
+    case opencode
 
     public var adapter: any AgentAdapter {
         switch self {
@@ -16,6 +17,7 @@ public enum AgentKind: String, Equatable, Sendable, CaseIterable {
         case .codex: CodexAdapter()
         case .antigravity: AntigravityAdapter()
         case .kiro: KiroAdapter()
+        case .opencode: OpenCodeAdapter()
         }
     }
 

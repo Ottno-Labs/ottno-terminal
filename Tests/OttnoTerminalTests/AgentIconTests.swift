@@ -69,6 +69,17 @@ private let probes: [AgentKind: (filled: [CGPoint], empty: [CGPoint])] = [
             .init(x: 1, y: 22),
         ]
     ),
+    .opencode: (
+        // All four sides of the frame.
+        filled: [
+            .init(x: 6, y: 12), .init(x: 18, y: 12), .init(x: 12, y: 4), .init(x: 12, y: 20),
+        ],
+        // The opening in the middle, and outside each side.
+        empty: [
+            .init(x: 12, y: 12), .init(x: 9, y: 7), .init(x: 15, y: 17), .init(x: 2, y: 12),
+            .init(x: 22, y: 12), .init(x: 12, y: 1), .init(x: 12, y: 23),
+        ]
+    ),
 ]
 
 /// Draws the icon at 2 pixels per point and returns each pixel's opacity, row by row from the

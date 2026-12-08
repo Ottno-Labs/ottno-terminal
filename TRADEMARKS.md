@@ -33,9 +33,9 @@ the trademarks.
 
 GitHub Copilot is a trademark of GitHub, Inc. Claude and Claude Code are trademarks of
 Anthropic, PBC. Codex is a trademark of OpenAI. Antigravity is a trademark of Google LLC. Kiro is
-a trademark of Amazon.com, Inc. or its affiliates. Ottno Terminal uses these names and icons only
-to identify which agent runs in a pane. Ottno Terminal and OttnoAI are not affiliated with,
-sponsored by, or endorsed by these companies.
+a trademark of Amazon.com, Inc. or its affiliates. OpenCode is a trademark of Anomaly. Ottno
+Terminal uses these names and icons only to identify which agent runs in a pane. Ottno Terminal
+and OttnoAI are not affiliated with, sponsored by, or endorsed by these companies.
 
 If you redistribute the app, follow each owner's guidelines:
 
@@ -45,3 +45,4 @@ If you redistribute the app, follow each owner's guidelines:
 - OpenAI: [brand guidelines](https://openai.com/brand)
 - Google: [Brand Resource Center](https://about.google/brand-resource-center/guidance/)
 - AWS: [trademark guidelines](https://aws.amazon.com/trademark-guidelines/)
+- Anomaly: [OpenCode brand guidelines](https://opencode.ai/brand)

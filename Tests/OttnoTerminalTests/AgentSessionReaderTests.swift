@@ -1197,3 +1197,70 @@ private let kiroProcesses = StubInspector(parents: [300: 200, 200: 100, 100: 50,
     #expect(CodexAdapter().launchMode(from: ["codex", "-a", "plan", "-s", "plan"]) == nil)
     #expect(KiroAdapter().launchMode(from: ["kiro-cli", "chat", "--mode", "plan"]) == nil)
 }
+
+// MARK: OpenCode
+
+@Test func openCodeReaderReadsOnlyTheAutoAcceptSetting() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let reader = OpenCodeSettingsReader(configFolder: root)
+    let settings = root.appendingPathComponent("cli.json")
+    #expect(reader.defaultMode() == nil)
+
+    let auto = OpenCodeAdapter.autoAccept
+    let cases: [(String, AgentMode?)] = [
+        (#"{"session":{"permissions":"autoaccept"},"tabs":{"mode":"auto"}}"#, auto),
+        // OpenCode writes the file with two-space indents and accepts comments and trailing
+        // commas in it.
+        (
+            "{\n  // edited by hand\n  \"session\": { \"permissions\": \"autoaccept\", },\n}\n",
+            auto
+        ),
+        (#"{"session":{"permissions":"prompt"}}"#, nil),
+        (#"{"session":{"permissions":"AutoAccept"}}"#, nil),
+        (#"{"session":{"permissions":true}}"#, nil),
+        (#"{"session":"autoaccept"}"#, nil),
+        (#"{"permissions":"autoaccept"}"#, nil),
+        ("not json", nil),
+    ]
+    for (text, expected) in cases {
+        try text.write(to: settings, atomically: true, encoding: .utf8)
+        #expect(reader.defaultMode() == expected, "\(text)")
+    }
+
+    // An oversized or linked settings file is not read.
+    let padding = String(repeating: " ", count: OpenCodeSettingsReader.settingsLimit)
+    try (#"{"session":{"permissions":"autoaccept"}"# + padding + "}").write(
+        to: settings, atomically: true, encoding: .utf8)
+    #expect(reader.defaultMode() == nil)
+    let outside = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: outside) }
+    let linked = outside.appendingPathComponent("cli.json")
+    try #"{"session":{"permissions":"autoaccept"}}"#.write(
+        to: linked, atomically: true, encoding: .utf8)
+    try FileManager.default.removeItem(at: settings)
+    try FileManager.default.createSymbolicLink(at: settings, withDestinationURL: linked)
+    #expect(reader.defaultMode() == nil)
+
+    // Nothing ties an OpenCode session to a pane's process.
+    #expect(reader.sessionLocation(forPID: getpid()) == nil)
+    #expect(reader.details(at: settings) == nil)
+    #expect(OpenCodeAdapter().makeSessionReader() is OpenCodeSettingsReader)
+}
+
+@Test func openCodeConfigFolderFollowsOpenCodesVariablesWhenAbsolute() {
+    func folder(_ environment: [String: String]) -> String {
+        OpenCodeSettingsReader.defaultConfigFolder(environment: environment).path
+    }
+    let standard = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".config/opencode").path
+    #expect(folder([:]) == standard)
+    #expect(folder(["XDG_CONFIG_HOME": "/opt/config"]) == "/opt/config/opencode")
+    #expect(folder(["XDG_CONFIG_HOME": "relative"]) == standard)
+    #expect(
+        folder(["OPENCODE_CONFIG_DIR": "/opt/opencode", "XDG_CONFIG_HOME": "/opt/config"])
+            == "/opt/opencode")
+    #expect(
+        folder(["OPENCODE_CONFIG_DIR": "relative", "XDG_CONFIG_HOME": "/opt/config"])
+            == "/opt/config/opencode")
+}

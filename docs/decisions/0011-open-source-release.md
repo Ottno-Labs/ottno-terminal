@@ -41,6 +41,7 @@ Checked on 2026-12-06:
 | Codex | OpenAI | Use the logo only for OpenAI services, unmodified and credited, without implying endorsement. |
 | Antigravity | Google LLC | Name Google LLC as the owner wherever the mark is used. |
 | Kiro | Amazon.com, Inc. or its affiliates | Fair use is plain text only. Logo use needs a license from AWS. |
+| OpenCode | Anomaly | Don't suggest endorsement or sponsorship, and don't recolor the logo. Added on 2026-12-08 ([decision 0012](0012-opencode.md)). |
 
 The notice names each owner and says Ottno Terminal is not affiliated with, sponsored by, or
 endorsed by them. Anthropic and AWS ask for permission before their logos are used, and the

@@ -44,6 +44,7 @@ commit `5034719d101444e1e5931831bdc1a858c9111f8a`. License: MIT; see
 | Codex | `codex.svg` |
 | Antigravity CLI | `antigravity.svg` |
 | Kiro CLI | `kiro.svg` |
+| OpenCode | `opencode.svg` |
 
 Each icon's path data is embedded in `Sources/OttnoTerminal/AgentIcons.swift`. The only change
 is that each arc command's two flags are written as separate numbers, because AppKit misreads
@@ -51,6 +52,6 @@ the compact form; no other number changed.
 
 GitHub Copilot is a trademark of GitHub, Inc. Claude and Claude Code are trademarks of
 Anthropic, PBC. Codex is a trademark of OpenAI. Antigravity is a trademark of Google LLC. Kiro
-is a trademark of Amazon.com, Inc. or its affiliates. The icons only identify which agent runs
-in a pane. Ottno Terminal and OttnoAI are not affiliated with, sponsored by, or endorsed by these
-companies. See [TRADEMARKS.md](TRADEMARKS.md).
+is a trademark of Amazon.com, Inc. or its affiliates. OpenCode is a trademark of Anomaly. The
+icons only identify which agent runs in a pane. Ottno Terminal and OttnoAI are not affiliated
+with, sponsored by, or endorsed by these companies. See [TRADEMARKS.md](TRADEMARKS.md).

@@ -226,12 +226,17 @@ extension PaneStatus {
         status.agentPID = signals.foregroundPID
         let sameInstance =
             previous?.kind == status.kind && previous?.agentPID == signals.foregroundPID
+        // A turn ended when the same agent process goes from anything else back to ready.
+        let endedTurn = sameInstance && previous.map { $0.phase != .idle } == true
         let title = UntrustedText.sanitize(signals.terminalTitle, limit: UntrustedText.titleLimit)
 
         if let reported = signals.reportedStatus {
             status.source = .terminalProtocol
             switch reported.state {
-            case .idle: status.phase = .idle
+            case .idle:
+                // An agent that never reports done goes back to idle when a turn ends. Keep that
+                // as done until the agent starts another turn, as a title does.
+                status.phase = !adapter.reportsDone && endedTurn ? .done : .idle
             case .working: status.phase = .working
             case .done: status.phase = .done
             case .error: status.phase = .error
@@ -253,7 +258,6 @@ extension PaneStatus {
             case .ready:
                 // A title has no "done"; a turn that ends shows as ready again. Keep it as
                 // done until the agent starts another turn.
-                let endedTurn = sameInstance && previous.map { $0.phase != .idle } == true
                 status.phase = endedTurn ? .done : .idle
             }
         } else if signals.session?.isTurnActive == true {
@@ -268,7 +272,8 @@ extension PaneStatus {
         status.initialPrompt = UntrustedText.sanitize(
             signals.session?.initialPrompt, limit: UntrustedText.promptLimit)
         status.sessionName = UntrustedText.sanitize(
-            signals.session?.name, limit: UntrustedText.titleLimit)
+            signals.session?.name ?? title.flatMap(adapter.sessionName(fromTitle:)),
+            limit: UntrustedText.titleLimit)
 
         // Some agents set the terminal title to the prompt right after they start working; keep
         // the first one as a fallback for when session files are unavailable (for example over
