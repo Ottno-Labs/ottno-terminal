@@ -63,10 +63,12 @@ sharing the shell's process group, and jobs too short to sample separately may n
 No shell startup files are modified. Inspection or delivery failures turn the feature off and are
 reported in the app. Tests use injected notification services.
 
-The Edit menu provides Copy, Paste, and Select All through the focused terminal. Pasting
-multiple lines requests confirmation without displaying clipboard contents; the confirmed
-operation uses the captured text even if the clipboard changes while the sheet is open.
-SwiftTerm applies its terminal paste encoding and bracketed-paste mode.
+The Edit menu provides Copy, Paste, Select All, and Find (`⌘F`, `⌘G`, `⇧⌘G`, `⌘E`) through the
+focused terminal. Pasting multiple lines requests confirmation without displaying clipboard
+contents; the confirmed operation uses the captured text even if the clipboard changes while the
+sheet is open. SwiftTerm applies its terminal paste encoding and bracketed-paste mode. New panes
+retain 10,000 scrollback lines by default (configurable in General Settings) and disable DECRQCRA
+rectangular checksum readback.
 
 Dragging local files or folders onto a terminal pane focuses that pane and pastes their
 POSIX-shell-quoted paths, separated by spaces, through the same terminal paste encoding. Remote
@@ -103,9 +105,12 @@ known Terminal.app and system differences. Pane focus behavior is documented in 
 When the next pane would make the grid too small, it opens in another window and
 the app requests an accessibility announcement.
 
-The app's Settings window opens with Command-comma and remembers its last selected pane. Its
-General, Appearance, Keyboard, Notifications, and Accessibility panes use the same preferences
-as the rest of the app.
+The app's Settings window opens with Command-comma and remembers its last selected section across
+its sidebar categories: General, Appearance, Keyboard, Notifications, Accessibility, and
+Navigator. Appearance Settings also configures the terminal cursor style, Keyboard Settings
+configures Option-as-Meta behavior (`All keys`, `Functional keys only`, or `Compose characters`),
+and Notifications Settings controls the 11 bundled local audio cues (`Resources/Sounds/`),
+category filters, focus-aware subtle cue muting, terminal bell style, and sound previews.
 
 Accessibility Settings can request announcements of recent output from the focused pane. It is
 off by default. When enabled, announcement requests are made only while that pane has keyboard

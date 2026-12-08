@@ -32,6 +32,10 @@ for notice in LICENSE NOTICE TRADEMARKS.md THIRD_PARTY_NOTICES.md; do
     cp -f "$ROOT/$notice" "$APP/Contents/Resources/$notice"
 done
 cp -f "$ROOT"/ThirdPartyLicenses/* "$APP/Contents/Resources/ThirdPartyLicenses/"
+mkdir -p "$APP/Contents/Resources/Sounds"
+cp -f "$ROOT"/Resources/Sounds/*.wav "$APP/Contents/Resources/Sounds/"
+cp -f "$ROOT/Resources/Sounds/09-command-completed.wav" \
+    "$APP/Contents/Resources/09-command-completed.wav"
 swift "$ROOT/scripts/make-app-icon.swift" \
     "$ROOT/Resources/Brand/ottno.svg" "$ROOT/.build/OttnoTerminal.iconset"
 iconutil -c icns "$ROOT/.build/OttnoTerminal.iconset" \

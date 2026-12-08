@@ -20,23 +20,46 @@ final class GuardedTerminalView: LocalProcessTerminalView {
     private var defaultSelectionForeground: NSColor?
     private var windowBackgroundOpacity: CGFloat = 1
     private var colorResetObservation: TerminalOscObservation?
+    private(set) var emulationSettings: TerminalEmulationSettings
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    init(
+        frame: NSRect,
+        emulationSettings: TerminalEmulationSettings = TerminalEmulationSettings()
+    ) {
+        self.emulationSettings = emulationSettings
+        super.init(frame: frame, font: nil, options: emulationSettings.terminalOptions)
         registerForDraggedTypes([.fileURL])
         defaultSelectionBackground = selectedTextBackgroundColor
         defaultSelectionForeground = selectedTextForegroundColor
+        applyLiveEmulationSettings(emulationSettings)
         applySystemColors(initial: true)
         observeColorResets()
     }
 
+    override convenience init(frame: NSRect) {
+        self.init(frame: frame, emulationSettings: TerminalEmulationSettings())
+    }
+
     required init?(coder: NSCoder) {
+        emulationSettings = TerminalEmulationSettings()
         super.init(coder: coder)
         registerForDraggedTypes([.fileURL])
         defaultSelectionBackground = selectedTextBackgroundColor
         defaultSelectionForeground = selectedTextForegroundColor
+        applyLiveEmulationSettings(emulationSettings)
         applySystemColors(initial: true)
         observeColorResets()
+    }
+
+    func applyLiveEmulationSettings(_ settings: TerminalEmulationSettings) {
+        let cursorChanged = emulationSettings.cursorStyle != settings.cursorStyle
+        emulationSettings = settings
+        optionAsMetaKey = settings.optionKey.optionAsMetaKey
+        optionAsMetaKeyForFunctionalKeys = settings.optionKey.optionAsMetaKeyForFunctionalKeys
+        bellStyle = settings.bellMode.bellStyle
+        if cursorChanged {
+            setCursorStyle(settings.cursorStyle)
+        }
     }
 
     private var accessibleText: AccessibleTerminalText? {

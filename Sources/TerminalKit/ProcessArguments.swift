@@ -5,7 +5,7 @@ import Foundation
 /// secrets, so callers use them only to recognize launch flags; they are never shown or logged.
 enum ProcessArguments {
     static let maximumBytes = 128 * 1024
-    static let maximumCount = 32
+    static let maximumCount = 64
     static let maximumLength = 256
 
     static func read(pid: pid_t) -> [String]? {

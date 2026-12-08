@@ -12,7 +12,15 @@ private let now = Date(timeIntervalSince1970: 1_500_000)
 private let launchFixtures: [AgentKind: [(arguments: [String], mode: String?)]] = [
     .copilot: [
         (["--autopilot"], "Autopilot"), (["--plan"], "Plan"), (["--mode", "plan"], "Plan"),
-        (["--mode=interactive"], "Interactive"), (["--mode", "bogus"], nil),
+        (["--mode=interactive"], "Interactive"), (["--allow-all"], "All permissions"),
+        (["--yolo"], "All permissions"), (["--plan", "--allow-all"], "Plan"),
+        (["--allow-all", "--assisted-approval"], nil),
+        (["--allow-all", "--deny-tool=write"], nil),
+        (["--allow-all", "--mode=interactive"], nil),
+        (["--mode", "plan", "--mode", "autopilot"], nil),
+        (["mcp", "--allow-all"], nil), (["--help", "--autopilot"], nil),
+        (["--version", "--yolo"], nil), (["--acp", "--autopilot"], nil),
+        (["--mode", "bogus"], nil),
         (["--plan", "--autopilot"], "Plan"), (["--mode"], nil),
     ],
     .claude: [
@@ -27,6 +35,10 @@ private let launchFixtures: [AgentKind: [(arguments: [String], mode: String?)]] 
         ),
         (["--dangerously-skip-permissions", "--permission-mode", "plan"], nil),
         (["--permission-mode", "plan", "--permission-mode", "auto"], nil),
+        (["mcp", "--dangerously-skip-permissions"], nil),
+        (["doctor", "--permission-mode", "auto"], nil),
+        (["--help", "--permission-mode", "plan"], nil),
+        (["--version", "--dangerously-skip-permissions"], nil),
         (["--allow-dangerously-skip-permissions"], nil), (["--permission-mode", "bogus"], nil),
         (["--permission-mode"], nil), (["--", "--permission-mode", "plan"], nil),
     ],
@@ -144,9 +156,19 @@ func adapterIsRecognizedByItsExecutablesHostedScriptsAndReportedApps(kind: Agent
         #expect(
             AgentKind(executable: "node", arguments: ["node", "--no-warnings", "/x/bin/\(script)"])
                 == kind)
+        #expect(
+            AgentKind(
+                executable: "npx",
+                arguments: ["npx", "--package", "@example/pkg", "/x/bin/\(script)"])
+                == kind)
     }
     for marker in recognition.hostedPathMarkers {
         #expect(AgentKind(executable: "Bun", arguments: ["bun", "/n/lib\(marker)main.js"]) == kind)
+        #expect(
+            AgentKind(
+                executable: "bunx",
+                arguments: ["bunx", "--config", "c.toml", "/n/lib\(marker)x.js"]
+            ) == kind)
     }
     for app in recognition.reportedApps {
         #expect(AgentKind(reportedApp: app.uppercased()) == kind)
@@ -372,4 +394,35 @@ func onlyAgentsThatTitleTheTerminalWithASessionNameIt(kind: AgentKind) {
     var recorded = signals(for: kind, state: .idle, title: fixtures.first?.title)
     recorded.session = AgentSessionDetails(sessionID: "s", name: "Release")
     #expect(PaneStatus.resolve(recorded, previous: nil, now: now).sessionName == "Release")
+}
+
+@Test func reportedProgressPreservesPercentageOnlyDuringActiveOrBlockedWork() {
+    let working = PaneStatus.resolve(
+        PaneSignals(
+            foregroundExecutable: "claude", foregroundPID: 42, foregroundArguments: ["claude"],
+            reportedStatus: ReportedProgramStatus(
+                app: "claude-code", state: .working, progress: 64)),
+        previous: nil, now: now)
+    #expect(working.agent == .claude)
+    #expect(working.phase == .working)
+    #expect(working.progress == 64)
+
+    let remoteClaude = PaneStatus.resolve(
+        PaneSignals(
+            foregroundExecutable: "ssh", foregroundPID: 99, foregroundArguments: ["ssh", "devbox"],
+            reportedStatus: ReportedProgramStatus(
+                app: "claude-code", state: .blocked, kind: .permission, progress: 80)),
+        previous: nil, now: now)
+    #expect(remoteClaude.agent == .claude)
+    #expect(remoteClaude.phase == .needsInput)
+    #expect(remoteClaude.attention == .permission)
+    #expect(remoteClaude.progress == 80)
+
+    let done = PaneStatus.resolve(
+        PaneSignals(
+            foregroundExecutable: "claude", foregroundPID: 42, foregroundArguments: ["claude"],
+            reportedStatus: ReportedProgramStatus(app: "claude-code", state: .done, progress: 100)),
+        previous: working, now: now)
+    #expect(done.phase == .done)
+    #expect(done.progress == nil)
 }

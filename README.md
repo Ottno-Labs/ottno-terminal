@@ -80,7 +80,9 @@ Codex, Antigravity CLI, Kiro CLI, and OpenCode. By default it appears when an ag
 Use ⌃⌘S to keep it shown or hidden, or View > Show Navigator Automatically to restore that
 behavior. Jump to the next waiting pane with ⇧⌘U.
 
-Secure Keyboard Entry and completion notifications can be turned on in Settings. Accessibility
+Secure Keyboard Entry, Option-as-Meta behavior, cursor style, scrollback depth, studio-balanced
+notification sound cues, and background command completion notifications can be configured in
+Settings (`⌘,`). Use `⌘F` to search terminal scrollback in the focused pane. Accessibility
 Settings can announce recent output from the focused pane. Accessibility selection ranges and
 selection actions are not supported yet.
 

@@ -6,6 +6,7 @@ import Foundation
 public struct CopilotSessionReader: Sendable {
     public static let headLimit = 1_048_576
     public static let tailLimit = 262_144
+    public static let stateSearchLimit = 4_194_304
     public static let maximumDirectories = 20_000
 
     public let root: URL
@@ -31,20 +32,17 @@ public struct CopilotSessionReader: Sendable {
     /// Copilot keeps `inuse.<pid>.lock` in a session directory for as long as its process owns
     /// that session, which ties a pane's foreground PID to one session.
     public func sessionDirectory(forPID pid: Int32) -> URL? {
+        guard pid > 0 else { return nil }
         let lockName = "inuse.\(pid).lock"
-        guard
-            let names = try? FileManager.default.contentsOfDirectory(atPath: sessionState.path)
-        else { return nil }
         var newest: (url: URL, date: Date)?
-        for name in names.prefix(Self.maximumDirectories) {
+        for name in SessionFiles.names(in: sessionState, limit: Self.maximumDirectories) {
             let directory = sessionState.appendingPathComponent(name, isDirectory: true)
+            guard SessionFiles.isDirectory(directory) else { continue }
             let lock = directory.appendingPathComponent(lockName)
-            guard
-                let values = try? lock.resourceValues(forKeys: [
-                    .isRegularFileKey, .contentModificationDateKey,
-                ]), values.isRegularFile == true
-            else { continue }
-            let date = values.contentModificationDate ?? .distantPast
+            guard SessionFiles.isRegularFile(lock) else { continue }
+            let date =
+                (try? lock.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? .distantPast
             if newest == nil || date > newest!.date { newest = (directory, date) }
         }
         return newest?.url
@@ -52,11 +50,12 @@ public struct CopilotSessionReader: Sendable {
 
     public func details(in directory: URL) -> AgentSessionDetails? {
         let sessionID = directory.lastPathComponent
-        guard !sessionID.isEmpty, sessionID.count <= 128 else { return nil }
+        guard !sessionID.isEmpty, sessionID.count <= 128, SessionFiles.isDirectory(directory)
+        else { return nil }
         var details = AgentSessionDetails(sessionID: sessionID)
 
-        if let workspace = readRegularFile(
-            directory.appendingPathComponent("workspace.yaml"), head: 16_384)
+        if let workspace = SessionFiles.readHead(
+            directory.appendingPathComponent("workspace.yaml"), limit: 16_384)
         {
             let fields = Self.parseWorkspaceYAML(workspace)
             let userNamed = fields["user_named"]?.lowercased() == "true"
@@ -66,21 +65,19 @@ public struct CopilotSessionReader: Sendable {
         }
 
         let events = directory.appendingPathComponent("events.jsonl")
-        if let head = readRegularFile(events, head: Self.headLimit) {
+        if let head = SessionFiles.readHead(events, limit: Self.headLimit) {
             details.initialPrompt = Self.firstUserMessage(inHead: head)
         }
-        if let tail = readRegularFile(events, tail: Self.tailLimit) {
-            let state = Self.latestState(inTail: tail)
-            details.mode = state.mode
-            details.isTurnActive = state.isTurnActive
-        }
+        let state = Self.latestState(inEvents: events)
+        details.mode = state.mode
+        details.isTurnActive = state.isTurnActive
         return details
     }
 
     /// Mode Copilot starts in when no flag is given (`defaultMode` in `settings.json`).
     public func defaultMode() -> AgentMode? {
         let file = root.appendingPathComponent("settings.json")
-        guard let data = readRegularFile(file, head: 262_144),
+        guard let data = SessionFiles.readWhole(file, limit: 262_144),
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let value = object["defaultMode"] as? String
         else { return nil }
@@ -120,10 +117,43 @@ public struct CopilotSessionReader: Sendable {
         return nil
     }
 
+    static func latestState(inEvents file: URL) -> (mode: AgentMode?, isTurnActive: Bool?) {
+        var mode: AgentMode?
+        var isTurnActive: Bool?
+        SessionFiles.forEachJSONObjectFromEnd(
+            of: file, chunk: tailLimit, limit: stateSearchLimit,
+            containing: ["assistant.turn_", "abort", "session.shutdown", "session.mode_changed"]
+        ) { object in
+            guard let type = object["type"] as? String else { return true }
+            let payload = object["data"] as? [String: Any]
+            switch type {
+            case "assistant.turn_start":
+                if isTurnActive == nil { isTurnActive = true }
+                if mode == nil,
+                    let reported = CopilotAdapter.mode(reported: payload?["agentMode"] as? String)
+                {
+                    mode = reported
+                }
+            case "assistant.turn_end", "abort", "session.shutdown":
+                if isTurnActive == nil { isTurnActive = false }
+            case "session.mode_changed":
+                if mode == nil,
+                    let reported = CopilotAdapter.mode(reported: payload?["newMode"] as? String)
+                {
+                    mode = reported
+                }
+            default:
+                break
+            }
+            return mode == nil || isTurnActive == nil
+        }
+        return (mode, isTurnActive)
+    }
+
     static func latestState(inTail data: Data) -> (mode: AgentMode?, isTurnActive: Bool?) {
         var mode: AgentMode?
         var isTurnActive: Bool?
-        for object in jsonLines(in: data, dropFirstPartialLine: true) {
+        for object in SessionFiles.jsonObjects(in: data, dropFirstPartialLine: true) {
             guard let type = object["type"] as? String else { continue }
             let payload = object["data"] as? [String: Any]
             switch type {
@@ -148,38 +178,7 @@ public struct CopilotSessionReader: Sendable {
     private static func jsonLines(
         in data: Data, dropFirstPartialLine: Bool
     ) -> [[String: Any]] {
-        var lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true)
-        if dropFirstPartialLine, !lines.isEmpty { lines.removeFirst() }
-        return lines.compactMap {
-            (try? JSONSerialization.jsonObject(with: Data($0))) as? [String: Any]
-        }
-    }
-
-    // MARK: Bounded reads
-
-    private func readRegularFile(_ url: URL, head limit: Int) -> Data? {
-        guard isRegularFile(url), let handle = try? FileHandle(forReadingFrom: url) else {
-            return nil
-        }
-        defer { try? handle.close() }
-        return try? handle.read(upToCount: limit)
-    }
-
-    private func readRegularFile(_ url: URL, tail limit: Int) -> Data? {
-        guard isRegularFile(url), let handle = try? FileHandle(forReadingFrom: url) else {
-            return nil
-        }
-        defer { try? handle.close() }
-        guard let size = try? handle.seekToEnd() else { return nil }
-        let start = size > UInt64(limit) ? size - UInt64(limit) : 0
-        guard (try? handle.seek(toOffset: start)) != nil else { return nil }
-        guard let data = try? handle.readToEnd() else { return nil }
-        // A tail that starts mid-file begins with a partial line, which the parser drops.
-        return start == 0 ? Data("\n".utf8) + data : data
-    }
-
-    private func isRegularFile(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        Array(SessionFiles.jsonObjects(in: data, dropFirstPartialLine: dropFirstPartialLine))
     }
 }
 

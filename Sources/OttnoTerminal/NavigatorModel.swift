@@ -28,11 +28,16 @@ final class NavigatorModel {
             rebuild()
         }
     }
+    var soundsEnabled = true
 
     @ObservationIgnored var onFocusRequested: ((PaneID) -> Void)?
     @ObservationIgnored var onCloseRequested: ((PaneID) -> Void)?
     @ObservationIgnored var onLabelsEdited: ((PaneID, String?, String?) -> Void)?
     @ObservationIgnored var onChange: (() -> Void)?
+    @ObservationIgnored var onSoundTransitions: (([PaneSoundTransition]) -> Void)?
+    @ObservationIgnored var onNewPaneRequested: (() -> Void)?
+    @ObservationIgnored var onToggleSoundsRequested: (() -> Void)?
+    @ObservationIgnored var onShowSettingsRequested: (() -> Void)?
 
     @ObservationIgnored private let preferences: NavigatorPreferences
     @ObservationIgnored private let now: () -> Date
@@ -121,6 +126,10 @@ final class NavigatorModel {
         onCloseRequested = nil
         onLabelsEdited = nil
         onChange = nil
+        onSoundTransitions = nil
+        onNewPaneRequested = nil
+        onToggleSoundsRequested = nil
+        onShowSettingsRequested = nil
     }
 
     /// Takes the grid's current panes and recomputes every status.
@@ -136,6 +145,7 @@ final class NavigatorModel {
     private func rebuild() {
         let timestamp = now()
         var built: [NavigatorEntry] = []
+        var soundTransitions: [PaneSoundTransition] = []
         for pane in panes {
             var signals = pane.signals
             if preferences.readsSessionFiles,
@@ -147,8 +157,16 @@ final class NavigatorModel {
                 ensureSessionLookup(pid: pid, reader: reader)
                 signals.defaultMode = defaultMode(for: kind, reader: reader)
             }
-            var status = PaneStatus.resolve(signals, previous: statuses[pane.id], now: timestamp)
-            if isWindowActive, pane.isFocused, !status.acknowledged,
+            let previousStatus = statuses[pane.id]
+            var status = PaneStatus.resolve(signals, previous: previousStatus, now: timestamp)
+            let focusedInActiveWindow = isWindowActive && pane.isFocused
+            if let cue = SoundCue.transition(from: previousStatus, to: status) {
+                soundTransitions.append(
+                    PaneSoundTransition(
+                        paneID: pane.id, cue: cue, status: status,
+                        isFocusedInActiveWindow: focusedInActiveWindow))
+            }
+            if focusedInActiveWindow, !status.acknowledged,
                 status.phase == .done || status.phase == .error
             {
                 status = status.marked(acknowledged: true)
@@ -160,6 +178,9 @@ final class NavigatorModel {
                     operatorNote: pane.note, workingDirectory: pane.workingDirectory,
                     gitBranch: branch(for: pane.workingDirectory, at: timestamp),
                     status: status, isFocused: pane.isFocused))
+        }
+        if !soundTransitions.isEmpty {
+            onSoundTransitions?(soundTransitions)
         }
         guard built != entries else { return }
         entries = built
@@ -331,5 +352,17 @@ final class NavigatorModel {
 
     func setLabels(name: String?, note: String?, for id: PaneID) {
         onLabelsEdited?(id, name, note)
+    }
+
+    func requestNewPane() {
+        onNewPaneRequested?()
+    }
+
+    func requestToggleSounds() {
+        onToggleSoundsRequested?()
+    }
+
+    func requestSettings() {
+        onShowSettingsRequested?()
     }
 }

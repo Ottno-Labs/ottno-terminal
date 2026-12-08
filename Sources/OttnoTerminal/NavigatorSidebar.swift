@@ -13,6 +13,7 @@ struct NavigatorSidebarView: View {
         VStack(spacing: 0) {
             NavigatorHeader(model: model)
             content
+            NavigatorFooter(model: model)
         }
     }
 
@@ -402,7 +403,14 @@ private struct PaneCard: View {
     @ViewBuilder
     private func statusChip(compact: Bool) -> some View {
         if isAgent {
-            StatusChip(style: style, text: compact ? style.badge : style.title)
+            let base = compact ? style.badge : style.title
+            let text =
+                if let progress = entry.status.progress, entry.status.phase == .working {
+                    "\(base) \(progress)%"
+                } else {
+                    base
+                }
+            StatusChip(style: style, text: text)
         } else {
             Label(entry.status.label, systemImage: style.symbol)
                 .labelStyle(.titleAndIcon)
@@ -652,6 +660,77 @@ private struct LabelEditor: View {
 
     private func save() {
         onSave(name, note)
+    }
+}
+
+private struct NavigatorFooter: View {
+    @Bindable var model: NavigatorModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 6) {
+                Button(action: { model.requestNewPane() }) {
+                    HStack(spacing: 5) {
+                        UIIconView(icon: .plus, size: 10)
+                        Text("New Pane")
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.primary.opacity(0.05))
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("New Pane (⌘T)")
+                .accessibilityLabel("New Pane")
+
+                Spacer(minLength: 4)
+
+                FooterIconButton(
+                    icon: model.soundsEnabled ? .volumeHigh : .volumeXmark,
+                    label: model.soundsEnabled ? "Mute sound effects" : "Enable sound effects",
+                    isDimmed: !model.soundsEnabled,
+                    action: { model.requestToggleSounds() }
+                )
+
+                FooterIconButton(
+                    icon: .gear,
+                    label: "Settings…",
+                    tooltip: "Settings (⌘,)",
+                    action: { model.requestSettings() }
+                )
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+        }
+    }
+}
+
+private struct FooterIconButton: View {
+    let icon: UIIcon
+    let label: String
+    var tooltip: String?
+    var isDimmed: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            UIIconView(icon: icon, size: 12)
+                .foregroundStyle(isDimmed ? .tertiary : .secondary)
+                .frame(width: 26, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(tooltip ?? label)
+        .accessibilityLabel(label)
     }
 }
 

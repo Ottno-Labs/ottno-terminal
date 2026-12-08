@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import PaneNavigator
+import SwiftTerm
 import TerminalKit
 import Testing
 import ThemeKit
@@ -8,7 +9,7 @@ import ThemeKit
 @testable import OttnoTerminal
 
 @MainActor
-@Test func settingsMenuProvidesNativePanesAndRemembersTheSelection() throws {
+@Test func settingsWindowProvidesAllSectionsAndRemembersTheSelection() throws {
     let application = NSApplication.shared
     let previousMenu = application.mainMenu
     let suite = "ai.ottno.test.settings-panes.\(UUID().uuidString)"
@@ -29,34 +30,21 @@ import ThemeKit
     let window = try #require(settings.window)
     defer { window.close() }
     #expect(delegate.settingsController() === settings)
-    #expect(settings.tabs.tabStyle == .toolbar)
     #expect(
-        settings.tabs.tabViewItems.map(\.label) == [
+        SettingsSection.allCases.map(\.title) == [
             "General", "Appearance", "Keyboard", "Notifications", "Accessibility", "Navigator",
         ])
-    let toolbar = try #require(window.toolbar)
-    #expect(!toolbar.allowsUserCustomization)
-    #expect(toolbar.items.count == 6)
     #expect(!window.styleMask.contains(.miniaturizable))
     #expect(!window.styleMask.contains(.resizable))
-    for (index, item) in settings.tabs.tabViewItems.enumerated() {
-        settings.tabs.selectedTabViewItemIndex = index
-        let content = try #require(item.viewController?.view)
+    #expect(window.contentView?.bounds.width == SettingsWindowController.defaultSize.width)
+    #expect(window.contentView?.bounds.height == SettingsWindowController.defaultSize.height)
+
+    for section in SettingsSection.allCases {
+        settings.model.selectedSection = section
         window.contentView?.layoutSubtreeIfNeeded()
-        content.layoutSubtreeIfNeeded()
-        let stack = try #require(content.subviews.first as? NSStackView)
-        for child in stack.arrangedSubviews {
-            #expect(
-                content.bounds.insetBy(dx: -1, dy: -1).contains(
-                    child.convert(child.bounds, to: content)))
-            if let label = child as? NSTextField, let cell = label.cell {
-                let required = cell.cellSize(
-                    forBounds: NSRect(x: 0, y: 0, width: label.bounds.width, height: 10_000))
-                #expect(required.height <= label.bounds.height + 1)
-            }
-        }
+        #expect(window.title == section.title)
     }
-    #expect(defaults.integer(forKey: SettingsTabsController.selectedPaneKey) == 5)
+    #expect(defaults.integer(forKey: SettingsModel.selectedPaneKey) == 5)
     #expect(window.title == "Navigator")
     window.close()
     #expect(delegate.settingsController().window === window)
@@ -64,23 +52,26 @@ import ThemeKit
     let reopenedDelegate = AppDelegate.forTesting(settingsDefaults: defaults)
     let reopened = reopenedDelegate.settingsController()
     defer { reopened.window?.close() }
-    #expect(reopened.tabs.selectedTabViewItemIndex == 5)
+    #expect(reopened.model.selectedSection == .navigator)
     #expect(reopened.window?.title == "Navigator")
 
-    defaults.set(3, forKey: SettingsTabsController.selectedPaneKey)
+    defaults.set(3, forKey: SettingsModel.selectedPaneKey)
     let previousVersionDelegate = AppDelegate.forTesting(settingsDefaults: defaults)
     let previousVersionSettings = previousVersionDelegate.settingsController()
     defer { previousVersionSettings.window?.close() }
-    #expect(previousVersionSettings.tabs.selectedTabViewItemIndex == 3)
+    #expect(previousVersionSettings.model.selectedSection == .notifications)
     #expect(previousVersionSettings.window?.title == "Notifications")
 }
 
 @MainActor
-@Test func settingsControlsReuseExistingPreferencesAndServices() async throws {
-    _ = NSApplication.shared
+@Test func settingsControlsSyncPreferencesMenusLivePanesAndSoundPreviews() async throws {
+    let application = NSApplication.shared
+    let previousMenu = application.mainMenu
     let suite = "ai.ottno.test.settings-controls.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suite))
-    defer { defaults.removePersistentDomain(forName: suite) }
+    defer {
+        defaults.removePersistentDomain(forName: suite)
+    }
     let store = TerminalProfileStore(defaults: defaults)
     let profile = SavedTerminalProfile(id: UUID(), name: "Example", theme: TerminalTheme())
     store.savePrepared(try store.prepare(TerminalProfileLibrary(profiles: [profile])))
@@ -101,77 +92,151 @@ import ThemeKit
         deliver: { _ in })
     let focusedOutputAnnouncements = FocusedOutputAnnouncements(
         defaults: defaults, announce: { _, _ in Issue.record("Unexpected announcement") })
-    defer { notifications.shutdown() }
+    let player = SilentSoundPlayer()
+    let sounds = SoundEffects(defaults: defaults, player: player)
+    defer {
+        notifications.shutdown()
+        sounds.shutdown()
+    }
     let delegate = AppDelegate.forTesting(
         secureKeyboardEntry: secure, profileStore: store,
         commandNotifications: notifications, focusedOutputAnnouncements: focusedOutputAnnouncements,
-        settingsDefaults: defaults)
-    try delegate.loadProfileLibrary()
-    let existing = TerminalWindowController.forTesting(startInitialPane: false)
-    let fresh = TerminalWindowController.forTesting(startInitialPane: false)
+        soundEffects: sounds, settingsDefaults: defaults)
+    delegate.makeMainMenu()
+    let mainMenu = try #require(application.mainMenu)
     defer {
+        if application.mainMenu === mainMenu {
+            application.mainMenu = previousMenu
+        }
+    }
+    try delegate.loadProfileLibrary()
+    let existing = TerminalWindowController.forTesting(navigatorDefaults: defaults)
+    delegate.trackWindow(existing)
+    let fresh = TerminalWindowController.forTesting(
+        startInitialPane: false, navigatorDefaults: defaults)
+    defer {
+        existing.grid.terminateSessions()
         existing.window?.close()
         fresh.window?.close()
     }
     let settings = delegate.settingsController()
     defer { settings.window?.close() }
 
-    settings.profilePopUp.selectItem(at: 1)
-    let action = try #require(settings.profilePopUp.action)
-    settings.profilePopUp.sendAction(action, to: settings.profilePopUp.target)
+    // Default profile affects new windows without altering existing windows.
+    settings.model.selectDefaultProfile(profile.id)
     #expect(try store.load().activeID == profile.id)
     #expect(existing.profileID == nil)
     try delegate.configureWindow(fresh)
     #expect(fresh.profileID == profile.id)
-    settings.profilePopUp.selectItem(at: 0)
-    settings.profilePopUp.sendAction(action, to: settings.profilePopUp.target)
+    settings.model.selectDefaultProfile(nil)
     #expect(try store.load().activeID == nil)
 
-    settings.secureKeyboardButton.performClick(nil)
+    // Cursor, Option-as-Meta, Bell mode, and Scrollback sync to preferences and live panes.
+    let livePane = try #require(existing.grid.subviews.compactMap { $0 as? TerminalPaneView }.first)
+    #expect(livePane.session.terminalView.optionAsMetaKey)
+    #expect(!livePane.session.terminalView.optionAsMetaKeyForFunctionalKeys)
+    settings.model.updateOptionKey(.functionalKeys)
+    #expect(TerminalEmulationPreferences(defaults: defaults).optionKey == .functionalKeys)
+    #expect(!livePane.session.terminalView.optionAsMetaKey)
+    #expect(livePane.session.terminalView.optionAsMetaKeyForFunctionalKeys)
+
+    settings.model.updateCursorStyle(.steadyBar)
+    #expect(TerminalEmulationPreferences(defaults: defaults).cursorStyle == .steadyBar)
+    #expect(livePane.session.emulationSettings.cursorStyle == .steadyBar)
+
+    settings.model.updateBellMode(.soundAndVisual)
+    #expect(TerminalEmulationPreferences(defaults: defaults).bellMode == .soundAndVisual)
+    #expect(livePane.session.terminalView.bellStyle == .soundAndVisual)
+
+    settings.model.updateScrollbackLines(ScrollbackPreset.deep.lines)
+    #expect(
+        TerminalEmulationPreferences(defaults: defaults).scrollbackLines
+            == ScrollbackPreset.deep.lines)
+    #expect(existing.grid.emulationSettings.scrollbackLines == ScrollbackPreset.deep.lines)
+
+    // Secure Keyboard Entry syncs with the app menu.
+    settings.model.updateSecureKeyboard(true)
     #expect(secure.isRequested)
     #expect(defaults.bool(forKey: SecureKeyboardEntry.preferenceKey))
     #expect(secureCalls == 0)
     let secureAction = NSSelectorFromString("toggleSecureKeyboardEntry:")
     #expect(NSApp.sendAction(secureAction, to: delegate, from: nil))
     #expect(!secure.isRequested)
-    #expect(settings.secureKeyboardButton.state == .off)
+    #expect(!settings.model.secureKeyboard)
 
-    settings.notificationsButton.performClick(nil)
+    // Command completion notifications sync with async permission state.
+    settings.model.updateNotifications(true)
     #expect(notifications.isCheckingPermission)
-    #expect(!settings.notificationsButton.isEnabled)
+    #expect(settings.model.checkingNotifications)
     for _ in 0..<200 where !notifications.isEnabled {
         try await Task.sleep(for: .milliseconds(10))
     }
     #expect(notifications.isEnabled)
-    #expect(settings.notificationsButton.state == .on)
-    #expect(settings.notificationsButton.isEnabled)
+    #expect(settings.model.notifications)
+    #expect(!settings.model.checkingNotifications)
     notifications.toggle()
     #expect(!notifications.isEnabled)
-    #expect(settings.notificationsButton.state == .off)
+    #expect(!settings.model.notifications)
 
-    #expect(settings.focusedOutputAnnouncementsButton.state == .off)
-    settings.focusedOutputAnnouncementsButton.performClick(nil)
+    // Sound effects master toggle, categories, volume, menu item, and preview auditioning.
+    let appMenu = try #require(mainMenu.items.first?.submenu)
+    let soundMenuItem = try #require(appMenu.item(withTitle: "Sound Effects"))
+    #expect(delegate.validateMenuItem(soundMenuItem))
+    #expect(soundMenuItem.state == .on)
+
+    settings.model.updateSoundVolume(0.6)
+    #expect(abs(SoundPreferences(defaults: defaults).volume - 0.6) < 0.001)
+    settings.model.togglePreview(.needsPermission)
+    #expect(sounds.previewingCue == .needsPermission)
+    #expect(player.played.last?.cue == .needsPermission)
+    settings.model.togglePreview(.needsPermission)
+    #expect(sounds.previewingCue == nil)
+    #expect(player.stops >= 2)
+
+    settings.model.updateSoundCategory(.activity, enabled: false)
+    #expect(!SoundPreferences(defaults: defaults).activityEnabled)
+    #expect(!settings.model.activitySoundsEnabled)
+
+    settings.model.updateMuteSubtleWhenFocused(false)
+    #expect(!SoundPreferences(defaults: defaults).muteSubtleWhenFocused)
+
+    settings.model.updateSoundsEnabled(false)
+    #expect(!SoundPreferences(defaults: defaults).isEnabled)
+    #expect(!existing.navigator.soundsEnabled)
+    #expect(delegate.validateMenuItem(soundMenuItem))
+    #expect(soundMenuItem.state == .off)
+    existing.navigator.requestToggleSounds()
+    #expect(SoundPreferences(defaults: defaults).isEnabled)
+    #expect(existing.navigator.soundsEnabled)
+    #expect(settings.model.soundsEnabled)
+
+    // Accessibility output announcements.
+    #expect(!settings.model.focusedOutputAnnouncements)
+    settings.model.updateFocusedOutputAnnouncements(true)
     #expect(focusedOutputAnnouncements.isEnabled)
     #expect(defaults.bool(forKey: FocusedOutputAnnouncements.preferenceKey))
-    let reopenedAnnouncements = FocusedOutputAnnouncements(
-        defaults: defaults, announce: { _, _ in })
-    #expect(reopenedAnnouncements.isEnabled)
-    settings.focusedOutputAnnouncementsButton.performClick(nil)
+    settings.model.updateFocusedOutputAnnouncements(false)
     #expect(!focusedOutputAnnouncements.isEnabled)
-    #expect(settings.focusedOutputAnnouncementsButton.state == .off)
 
+    // Navigator density and session-file switch.
     let preferences = NavigatorPreferences(defaults: defaults)
-    #expect(settings.navigatorSessionFilesButton.state == .on)
-    settings.navigatorSessionFilesButton.performClick(nil)
+    #expect(settings.model.navigatorReadsSessionFiles)
+    settings.model.updateNavigatorReadsSessionFiles(false)
     #expect(!preferences.readsSessionFiles)
-    #expect(settings.navigatorSessionFilesButton.state == .off)
-    settings.navigatorSessionFilesButton.performClick(nil)
+    #expect(!settings.model.navigatorReadsSessionFiles)
+    settings.model.updateNavigatorReadsSessionFiles(true)
     #expect(preferences.readsSessionFiles)
 
-    #expect(settings.navigatorDensityPopUp.titleOfSelectedItem == "Detailed")
-    settings.navigatorDensityPopUp.selectItem(withTitle: "Compact")
-    let densityAction = try #require(settings.navigatorDensityPopUp.action)
-    settings.navigatorDensityPopUp.sendAction(
-        densityAction, to: settings.navigatorDensityPopUp.target)
+    #expect(settings.model.navigatorDensity == .rich)
+    settings.model.updateNavigatorDensity(.compact)
     #expect(preferences.density == .compact)
+    #expect(existing.navigator.density == .compact)
+
+    // Edit > Find submenu exposes standard NSTextFinder shortcuts for terminal scrollback search.
+    let editMenu = try #require(mainMenu.item(withTitle: "Edit")?.submenu)
+    let findMenu = try #require(editMenu.item(withTitle: "Find")?.submenu)
+    let findShow = try #require(findMenu.item(withTitle: "Find…"))
+    #expect(findShow.action == #selector(NSResponder.performTextFinderAction(_:)))
+    #expect(findShow.tag == NSTextFinder.Action.showFindInterface.rawValue)
+    #expect(findShow.keyEquivalent == "f")
 }
