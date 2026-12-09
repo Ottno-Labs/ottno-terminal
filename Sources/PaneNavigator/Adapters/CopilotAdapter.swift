@@ -15,8 +15,10 @@ public struct CopilotAdapter: AgentAdapter {
     public static let interactive = AgentMode(level: .askFirst, nativeName: "Interactive")
     public static let plan = AgentMode(level: .plan, nativeName: "Plan")
     public static let autopilot = AgentMode(level: .autonomous, nativeName: "Autopilot")
+    public static let allPermissions = AgentMode(
+        level: .unrestricted, nativeName: "All permissions")
 
-    public let modes = [interactive, plan, autopilot]
+    public let modes = [interactive, plan, autopilot, allPermissions]
 
     /// The mode for a name Copilot writes in its flags, settings, and session events.
     public static func mode(reported: String?) -> AgentMode? {
@@ -51,29 +53,75 @@ public struct CopilotAdapter: AgentAdapter {
     }
 }
 
-/// Mode requested by Copilot's command-line flags (`--plan`, `--autopilot`, `--mode <mode>`).
+/// Mode requested by Copilot's command-line flags (`--plan`, `--autopilot`, `--mode <mode>`,
+/// `--allow-all`, `--yolo`).
 public enum CopilotLaunchArguments {
+    private static let nonSessionSubcommands: Set<String> = [
+        "app", "completion", "config", "help", "init", "instruction", "login", "lsp", "mcp",
+        "memories", "plugin", "sandbox", "sessions", "skill", "update", "version",
+    ]
+
     public static func mode(from arguments: [String]) -> AgentMode? {
+        let flags = LaunchFlags(arguments)
+        guard !flags.has("-h", "--help", "-v", "--version", "--acp") else { return nil }
+        if let first = arguments.dropFirst().first, !first.hasPrefix("-"),
+            nonSessionSubcommands.contains(first.lowercased())
+        {
+            return nil
+        }
+
         var explicit: AgentMode?
+        var invalidExplicit = false
         var wantsPlan = false
         var wantsAutopilot = false
-        var index = 1
-        while index < arguments.count {
-            let argument = arguments[index]
+        var wantsAllPermissions = false
+        var hasPermissionRestrictions = false
+        let words = Array(arguments.dropFirst().prefix { $0 != "--" })
+        var index = 0
+        while index < words.count {
+            let argument = words[index]
             if argument == "--plan" {
                 wantsPlan = true
             } else if argument == "--autopilot" {
                 wantsAutopilot = true
-            } else if argument == "--mode", index + 1 < arguments.count {
-                explicit = CopilotAdapter.mode(reported: arguments[index + 1])
+            } else if argument == "--allow-all" || argument == "--yolo" {
+                wantsAllPermissions = true
+            } else if argument == "--assisted-approval" || argument == "--deny-tool"
+                || argument.hasPrefix("--deny-tool=") || argument == "--deny-url"
+                || argument.hasPrefix("--deny-url=")
+            {
+                hasPermissionRestrictions = true
+            } else if argument == "--mode" {
+                guard index + 1 < words.count,
+                    let parsed = CopilotAdapter.mode(reported: words[index + 1])
+                else {
+                    invalidExplicit = true
+                    index += 1
+                    continue
+                }
+                if let explicit, explicit != parsed { invalidExplicit = true }
+                explicit = parsed
                 index += 1
             } else if argument.hasPrefix("--mode=") {
-                explicit = CopilotAdapter.mode(
-                    reported: String(argument.dropFirst("--mode=".count)))
+                guard
+                    let parsed = CopilotAdapter.mode(
+                        reported: String(argument.dropFirst("--mode=".count)))
+                else {
+                    invalidExplicit = true
+                    index += 1
+                    continue
+                }
+                if let explicit, explicit != parsed { invalidExplicit = true }
+                explicit = parsed
             }
             index += 1
         }
+        if invalidExplicit { return nil }
         if wantsPlan { return CopilotAdapter.plan }
+        if wantsAllPermissions {
+            if hasPermissionRestrictions || explicit != nil || wantsAutopilot { return nil }
+            return CopilotAdapter.allPermissions
+        }
         if let explicit { return explicit }
         return wantsAutopilot ? CopilotAdapter.autopilot : nil
     }

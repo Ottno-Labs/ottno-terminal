@@ -23,17 +23,40 @@ public struct AgentRecognition: Equatable, Sendable {
     }
 
     /// Runtimes that can host an agent, so their arguments are worth inspecting.
-    static let runtimeHosts: Set<String> = ["node", "bun", "deno", "npx"]
+    static let runtimeHosts: Set<String> = ["node", "bun", "bunx", "deno", "npx"]
+
+    /// Runtime flags whose next word is a value rather than the hosted script path.
+    private static let runtimeValueFlags: Set<String> = [
+        "-r", "--require", "--import", "--loader", "--conditions", "-c", "--config", "-p",
+        "--package", "--max-old-space-size",
+    ]
 
     func matches(executable: String, arguments: [String]) -> Bool {
         let name = executable.lowercased()
         if executables.contains(name) { return true }
         guard Self.runtimeHosts.contains(name),
-            let script = arguments.dropFirst().first(where: { !$0.hasPrefix("-") })
+            let script = Self.hostedScriptArgument(in: arguments)
         else { return false }
         let normalized = script.lowercased()
         if hostedScripts.contains((normalized as NSString).lastPathComponent) { return true }
         return hostedPathMarkers.contains { normalized.contains($0) }
+    }
+
+    private static func hostedScriptArgument(in arguments: [String]) -> String? {
+        let remainder = Array(arguments.dropFirst().prefix { $0 != "--" })
+        var index = 0
+        while index < remainder.count {
+            let token = remainder[index]
+            if runtimeValueFlags.contains(token.lowercased()) {
+                index += 2
+                continue
+            }
+            if !token.hasPrefix("-") {
+                return token
+            }
+            index += 1
+        }
+        return nil
     }
 }
 

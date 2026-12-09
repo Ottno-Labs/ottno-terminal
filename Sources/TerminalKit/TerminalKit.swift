@@ -57,6 +57,8 @@ public final class PaneSession: NSObject, LocalProcessTerminalViewDelegate {
     public var onProcessTerminated: ((Int32?) -> Void)?
     /// Fires on the main actor whenever what the pane is running or reporting changes.
     public var onActivityChanged: ((PaneSignals) -> Void)?
+    /// Fires on the main actor when the terminal receives an audible bell (`BEL`).
+    public var onBell: (() -> Void)?
     public private(set) var activitySignals = PaneSignals()
     public var allowsTerminalClipboardWrites = false
     var clipboardWriter: (String) -> Bool = { text in
@@ -86,7 +88,8 @@ public final class PaneSession: NSObject, LocalProcessTerminalViewDelegate {
     /// `environment` is what the process inherits; tests pass one with a temporary home.
     public init(
         workingDirectory: String? = nil, launch: PaneLaunch = .loginShell,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        emulationSettings: TerminalEmulationSettings = TerminalEmulationSettings()
     ) {
         inheritedEnvironment = environment
         let home = environment["HOME"] ?? FileManager.default.homeDirectoryForCurrentUser.path
@@ -97,11 +100,20 @@ public final class PaneSession: NSObject, LocalProcessTerminalViewDelegate {
         shellExecutable = Self.resolvedExecutable(environment["SHELL"] ?? "/bin/zsh")
         didFallbackToHome = resolution.didFallback
         title = resolution.path
-        guardedTerminalView = GuardedTerminalView(frame: .zero)
+        guardedTerminalView = GuardedTerminalView(
+            frame: .zero, emulationSettings: emulationSettings)
         super.init()
         terminalDelegate = PaneTerminalDelegate(session: self)
         terminalView.processDelegate = self
         terminalView.terminalDelegate = terminalDelegate
+    }
+
+    public var emulationSettings: TerminalEmulationSettings {
+        guardedTerminalView.emulationSettings
+    }
+
+    public func applyEmulationSettings(_ settings: TerminalEmulationSettings) {
+        guardedTerminalView.applyLiveEmulationSettings(settings)
     }
 
     isolated deinit {
@@ -702,6 +714,10 @@ private final class PaneTerminalDelegate: TerminalViewDelegate {
 
     func programStatusChanged(source: TerminalView, records: [TerminalProgramStatus]) {
         session?.programStatusDidChange()
+    }
+
+    func bell(source: TerminalView) {
+        session?.onBell?()
     }
 
     func send(source: TerminalView, data: ArraySlice<UInt8>) {

@@ -47,10 +47,12 @@ extension TerminalWindowController {
         workingDirectory: String? = nil, launch: PaneLaunch = .loginShell,
         startInitialPane: Bool = true, navigatorDefaults: UserDefaults = TestShell.defaults
     ) -> TerminalWindowController {
-        TerminalWindowController(
+        let controller = TerminalWindowController(
             workingDirectory: workingDirectory, launch: launch,
             startInitialPane: startInitialPane, shellEnvironment: TestShell.environment(),
             navigatorDefaults: navigatorDefaults)
+        controller.grid.onSoftNudge = {}
+        return controller
     }
 }
 
@@ -61,12 +63,14 @@ extension AppDelegate {
         profileStore: TerminalProfileStore = TerminalProfileStore(),
         commandNotifications: CommandNotifications = CommandNotifications(),
         focusedOutputAnnouncements: FocusedOutputAnnouncements? = nil,
+        soundEffects: SoundEffects? = nil,
         settingsDefaults: UserDefaults = TestShell.defaults
     ) -> AppDelegate {
         AppDelegate(
             secureKeyboardEntry: secureKeyboardEntry, profileStore: profileStore,
             commandNotifications: commandNotifications,
             focusedOutputAnnouncements: focusedOutputAnnouncements,
+            soundEffects: soundEffects ?? SoundEffects.forTesting(defaults: settingsDefaults),
             settingsDefaults: settingsDefaults, shellEnvironment: TestShell.environment())
     }
 }

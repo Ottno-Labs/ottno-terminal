@@ -508,10 +508,13 @@ final class TerminalGridView: NSView {
     var onWindowTitleChanged: (() -> Void)?
     var onPaneGeometryChanged: (() -> Void)?
     var onExternalCommandFinished: ((TimeInterval) -> Void)?
+    var onTerminalBell: (() -> Void)?
+    var onSoftNudge: () -> Void = { NSSound.beep() }
     /// A pane's process, title or reported agent status changed.
     var onNavigatorChanged: (() -> Void)?
     /// What new panes' processes inherit; nil means the app's own environment.
     var sessionEnvironment: [String: String]?
+    private(set) var emulationSettings = TerminalEmulationSettings()
     private(set) var terminalFont = NSFont.monospacedSystemFont(
         ofSize: NSFont.systemFontSize, weight: .regular)
     private(set) var terminalTheme: TerminalTheme?
@@ -761,6 +764,7 @@ final class TerminalGridView: NSView {
             self?.handleShellExit(pane.id, exitCode: exitCode)
         }
         session.onActivityChanged = { [weak self] _ in self?.onNavigatorChanged?() }
+        session.onBell = { [weak self] in self?.onTerminalBell?() }
         paneViews[pane.id] = paneView
         if let divider = subviews.first(where: { $0 is TileDividerView }) {
             addSubview(paneView, positioned: .below, relativeTo: divider)
@@ -781,7 +785,8 @@ final class TerminalGridView: NSView {
     ) throws -> PaneSession {
         let session = PaneSession(
             workingDirectory: workingDirectory, launch: launch,
-            environment: sessionEnvironment ?? ProcessInfo.processInfo.environment)
+            environment: sessionEnvironment ?? ProcessInfo.processInfo.environment,
+            emulationSettings: emulationSettings)
         if session.terminalView.font != terminalFont {
             session.terminalView.font = terminalFont
         }
@@ -792,6 +797,13 @@ final class TerminalGridView: NSView {
             try session.setThemeColors(terminalTheme)
         }
         return session
+    }
+
+    func applyEmulationSettings(_ settings: TerminalEmulationSettings) {
+        emulationSettings = settings
+        for pane in paneViews.values {
+            pane.session.applyEmulationSettings(settings)
+        }
     }
 
     func applyTheme(_ theme: TerminalTheme) throws {
@@ -876,7 +888,7 @@ final class TerminalGridView: NSView {
 
     func focusNumberedPane(_ number: Int) {
         guard let id = workspace.pane(number: number) else {
-            NSSound.beep()
+            onSoftNudge()
             return
         }
         focusPane(id)
@@ -884,7 +896,7 @@ final class TerminalGridView: NSView {
 
     func focusAdjacentPane(forward: Bool) {
         guard let id = workspace.adjacentPane(forward: forward) else {
-            NSSound.beep()
+            onSoftNudge()
             return
         }
         focusPane(id)
@@ -892,7 +904,7 @@ final class TerminalGridView: NSView {
 
     func focusPane(in direction: PaneFocusDirection) {
         guard let id = workspace.pane(in: direction, metrics: metrics) else {
-            NSSound.beep()
+            onSoftNudge()
             return
         }
         focusPane(id)
@@ -906,7 +918,7 @@ final class TerminalGridView: NSView {
         guard let source = workspace.focusedPane,
             let target = workspace.pane(in: direction, metrics: metrics)
         else {
-            NSSound.beep()
+            onSoftNudge()
             return
         }
         _ = swapPanes(source, target)
@@ -918,7 +930,7 @@ final class TerminalGridView: NSView {
 
     func moveFocusedDivider(in direction: PaneFocusDirection) {
         guard let divider = workspace.divider(nearFocusedPaneIn: direction) else {
-            NSSound.beep()
+            onSoftNudge()
             return
         }
         let layoutMetrics = metrics
@@ -930,7 +942,7 @@ final class TerminalGridView: NSView {
         case .up: step = layoutMetrics.cellHeight
         }
         if !moveDivider(divider, by: step, metrics: layoutMetrics) {
-            NSSound.beep()
+            onSoftNudge()
         }
     }
 
@@ -939,7 +951,7 @@ final class TerminalGridView: NSView {
     }
 
     func balanceLayout() {
-        if !balanceDivider(nil) { NSSound.beep() }
+        if !balanceDivider(nil) { onSoftNudge() }
     }
 
     @discardableResult

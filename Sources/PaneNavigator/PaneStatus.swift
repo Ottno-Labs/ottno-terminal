@@ -68,6 +68,7 @@ public struct PaneStatus: Equatable, Sendable {
     public var initialPrompt: String?
     public var sessionName: String?
     public var message: String?
+    public var progress: Int?
     public var source: StatusSource
     public var since: Date
     public var acknowledged: Bool
@@ -77,8 +78,8 @@ public struct PaneStatus: Equatable, Sendable {
         kind: Kind = .shell, phase: AgentPhase = .idle, attention: AttentionReason? = nil,
         mode: AgentMode? = nil, activity: String? = nil, promptHint: String? = nil,
         initialPrompt: String? = nil, sessionName: String? = nil, message: String? = nil,
-        source: StatusSource = .process, since: Date = Date(), acknowledged: Bool = true,
-        agentPID: Int32? = nil
+        progress: Int? = nil, source: StatusSource = .process, since: Date = Date(),
+        acknowledged: Bool = true, agentPID: Int32? = nil
     ) {
         self.kind = kind
         self.phase = phase
@@ -89,6 +90,7 @@ public struct PaneStatus: Equatable, Sendable {
         self.initialPrompt = initialPrompt
         self.sessionName = sessionName
         self.message = message
+        self.progress = progress
         self.source = source
         self.since = since
         self.acknowledged = acknowledged
@@ -247,6 +249,11 @@ extension PaneStatus {
                     ?? .question
             }
             status.message = UntrustedText.sanitize(reported.message, limit: 160)
+            if status.phase == .working || status.phase == .needsInput,
+                let progress = reported.progress, (0...100).contains(progress)
+            {
+                status.progress = progress
+            }
         } else if let titled = title.flatMap(adapter.titleState(fromTitle:)) {
             status.source = .terminalTitle
             switch titled {

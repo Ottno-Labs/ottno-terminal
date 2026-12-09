@@ -43,9 +43,10 @@ checks on the PR's current head.
   that cancelling preserves the session. Reopen a closed pane and verify it starts a fresh shell.
 - Quit and relaunch with several windows and panes; verify one fresh pane opens and no previous
   output, process, or connection is resumed.
-- Exercise all Settings panes, the font panel, system light and dark appearances, Reduce
-  Transparency, and a synthetic profile import. Check that Appearance Settings affects new
-  windows without changing existing ones.
+- Exercise all Settings sections, sound-cue previews, Option-as-Meta modes, cursor styles,
+  scrollback presets, `⌘F` find in scrollback, the font panel, system light and dark appearances,
+  Reduce Transparency, and a synthetic profile import. Check that Default Profile in Appearance
+  Settings affects new windows without changing existing ones.
 - In an isolated test session with explicit permission for system changes, check Secure Keyboard
   Entry while focus and app activation change. Separately test notification permission, opt-in,
   background completion, and disabling; detection is best effort, not a guarantee for every job.

@@ -10,7 +10,7 @@ public struct ClaudeCodeAdapter: AgentAdapter {
     public let displayName = "Claude Code"
     public let recognition = AgentRecognition(
         executables: ["claude"], hostedScripts: ["claude"],
-        hostedPathMarkers: ["/@anthropic-ai/claude-code/"])
+        hostedPathMarkers: ["/@anthropic-ai/claude-code/"], reportedApps: ["claude-code"])
 
     public static let manual = AgentMode(level: .askFirst, nativeName: "Manual")
     public static let plan = AgentMode(level: .plan, nativeName: "Plan")
@@ -42,10 +42,22 @@ public struct ClaudeCodeAdapter: AgentAdapter {
         return value.lowercased() == "default" ? manual : mode(named: value)
     }
 
+    private static let nonSessionSubcommands: Set<String> = [
+        "agents", "auth", "auto-mode", "doctor", "gateway", "import", "install", "kill", "logs",
+        "mcp", "plugin", "plugins", "purge", "respawn", "rm", "setup-token", "stop", "ultrareview",
+        "update", "upgrade",
+    ]
+
     /// `--permission-mode <mode>` or `--dangerously-skip-permissions`. Given both and
-    /// disagreeing, the command line is ambiguous and no mode is claimed.
+    /// disagreeing, or given a non-chat subcommand or help/version flag, no mode is claimed.
     public func launchMode(from arguments: [String]) -> AgentMode? {
         let flags = LaunchFlags(arguments)
+        guard !flags.has("-h", "--help", "-v", "--version") else { return nil }
+        if let first = arguments.dropFirst().first, !first.hasPrefix("-"),
+            Self.nonSessionSubcommands.contains(first.lowercased())
+        {
+            return nil
+        }
         let skipsPermissions = flags.has("--dangerously-skip-permissions")
         switch flags.value("--permission-mode") {
         case .absent:

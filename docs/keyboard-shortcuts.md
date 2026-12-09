@@ -12,6 +12,7 @@ Actions can be unavailable when there is no suitable pane, neighbor, or divider.
 | Settings | ⌘, |
 | Quit | ⌘Q |
 | Copy / paste / select all | ⌘C / ⌘V / ⌘A |
+| Find / find next / find previous / use selection | ⌘F / ⌘G / ⇧⌘G / ⌘E |
 | Increase / decrease / reset font size | ⌘+ / ⌘- / ⌘0 |
 | Toggle pane zoom | ⇧⌘Return |
 | Focus pane number 1–9 | ⌘1–⌘9 |
@@ -27,9 +28,10 @@ In the navigator, ↑ and ↓ move between cards, Return or Space focuses the hi
 double-clicking a name renames it. Each card also has a context menu. The Pane menu's
 **Panes Needing You** submenu jumps to any waiting pane in any window.
 
-The app menu also offers Secure Keyboard Entry, terminal clipboard-write permission, and
-command completion notifications; the File menu offers profile imports, and the View menu offers
-the font panel, profile selection, and translucent background. These commands have no shortcut.
+The app menu also offers Secure Keyboard Entry, terminal clipboard-write permission,
+command completion notifications, and sound effects; the File menu offers profile imports, and the
+View menu offers the font panel, profile selection, and translucent background. These commands have
+no shortcut.
 For pane numbering, divider behavior, and other interaction details, see [tile layout](layout.md).
 
 ## Terminal.app comparison

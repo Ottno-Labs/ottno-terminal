@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import OSLog
+import PaneNavigator
 import TerminalKit
 import UserNotifications
 
@@ -43,6 +44,19 @@ enum CommandNotificationFailure: Equatable {
     case delivery
 }
 
+private final class SoundDeliveryFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var enabled = true
+
+    func set(_ value: Bool) {
+        lock.withLock { enabled = value }
+    }
+
+    func get() -> Bool {
+        lock.withLock { enabled }
+    }
+}
+
 @MainActor
 final class CommandNotifications {
     static let preferenceKey = "commandCompletionNotifications"
@@ -51,6 +65,7 @@ final class CommandNotifications {
         subsystem: "ai.ottno.terminal", category: "CommandNotifications")
 
     private let defaults: UserDefaults
+    private let soundFlag: SoundDeliveryFlag
     private let requestPermission: @Sendable () async throws -> Bool
     private let checkPermission: @Sendable () async -> Bool
     private let sample: @Sendable (Set<TerminalProcessTarget>) throws -> TerminalProcessSnapshot
@@ -70,7 +85,8 @@ final class CommandNotifications {
     init(
         defaults: UserDefaults = .standard,
         requestPermission: @escaping @Sendable () async throws -> Bool = {
-            try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+            try await UNUserNotificationCenter.current().requestAuthorization(
+                options: [.alert, .sound])
         },
         checkPermission: @escaping @Sendable () async -> Bool = {
             let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -79,23 +95,30 @@ final class CommandNotifications {
         },
         sample: @escaping @Sendable (Set<TerminalProcessTarget>) throws -> TerminalProcessSnapshot =
             TerminalProcessMonitor.sample,
-        deliver: @escaping @Sendable (Int) async throws -> Void = { count in
-            let content = UNMutableNotificationContent()
-            content.title = count == 1 ? "Command completed" : "Commands completed"
-            content.body =
-                count == 1
-                ? "A long-running command finished."
-                : "\(count) long-running commands finished."
-            let request = UNNotificationRequest(
-                identifier: UUID().uuidString, content: content, trigger: nil)
-            try await UNUserNotificationCenter.current().add(request)
-        }
+        deliver: (@Sendable (Int) async throws -> Void)? = nil
     ) {
+        let flag = SoundDeliveryFlag()
+        self.soundFlag = flag
         self.defaults = defaults
         self.requestPermission = requestPermission
         self.checkPermission = checkPermission
         self.sample = sample
-        self.deliver = deliver
+        self.deliver =
+            deliver ?? { @Sendable count in
+                let content = UNMutableNotificationContent()
+                content.title = count == 1 ? "Command completed" : "Commands completed"
+                content.body =
+                    count == 1
+                    ? "A long-running command finished."
+                    : "\(count) long-running commands finished."
+                if flag.get() {
+                    content.sound = UNNotificationSound(
+                        named: UNNotificationSoundName(SoundCue.commandCompleted.fileName))
+                }
+                let request = UNNotificationRequest(
+                    identifier: UUID().uuidString, content: content, trigger: nil)
+                try await UNUserNotificationCenter.current().add(request)
+            }
         isEnabled = defaults.bool(forKey: Self.preferenceKey)
     }
 
@@ -209,6 +232,8 @@ final class CommandNotifications {
     }
 
     private func send(count: Int, generation expectedGeneration: UInt64) async {
+        let soundPrefs = SoundPreferences(defaults: defaults)
+        soundFlag.set(soundPrefs.isEnabled && soundPrefs.completionEnabled)
         do {
             try await deliver(count)
         } catch {

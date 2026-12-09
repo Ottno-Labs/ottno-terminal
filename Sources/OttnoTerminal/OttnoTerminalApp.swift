@@ -1,6 +1,7 @@
 import AppKit
 import OSLog
 import PaneNavigator
+import SwiftTerm
 import TerminalKit
 import ThemeKit
 import TileLayout
@@ -100,8 +101,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         let preferences = NavigatorPreferences(defaults: navigatorDefaults)
         navigatorPreferences = preferences
         navigator = NavigatorModel(preferences: preferences)
+        navigator.soundsEnabled = SoundPreferences(defaults: navigatorDefaults).isEnabled
         grid = TerminalGridView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
         grid.sessionEnvironment = shellEnvironment
+        grid.applyEmulationSettings(
+            TerminalEmulationPreferences(defaults: navigatorDefaults).settings)
         shell = TerminalShellViewController(
             sidebar: NavigatorSidebarViewController(model: navigator), grid: grid)
         window.title = "Ottno Terminal"
@@ -142,6 +146,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         navigator.onLabelsEdited = { [weak grid] id, name, note in
             grid?.setLabels(name: name, note: note, for: id)
         }
+        navigator.onNewPaneRequested = { [weak grid] in grid?.addPane() }
         navigator.onChange = { [weak self] in self?.navigatorChanged() }
         grid.onWindowTitleChanged = { [weak self] in self?.updateWindowTitle() }
         grid.onPaneGeometryChanged = { [weak self] in self?.updateWindowMinimumSize() }
@@ -189,6 +194,8 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     /// Picks up a card-density or session-file change made in Settings.
     func navigatorPreferencesChanged() {
         navigator.density = navigatorPreferences.density
+        navigator.soundsEnabled =
+            SoundPreferences(defaults: navigatorPreferences.defaults).isEnabled
         refreshNavigator()
     }
 
@@ -592,6 +599,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     let profileStore: TerminalProfileStore
     let commandNotifications: CommandNotifications
     let focusedOutputAnnouncements: FocusedOutputAnnouncements
+    let soundEffects: SoundEffects
     private let settingsDefaults: UserDefaults
     private(set) var profileLibrary = TerminalProfileLibrary()
     private(set) var settingsWindowController: SettingsWindowController?
@@ -614,6 +622,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         profileStore: TerminalProfileStore = TerminalProfileStore(),
         commandNotifications: CommandNotifications = CommandNotifications(),
         focusedOutputAnnouncements: FocusedOutputAnnouncements? = nil,
+        soundEffects: SoundEffects? = nil,
         settingsDefaults: UserDefaults = .standard,
         shellEnvironment: [String: String]? = nil
     ) {
@@ -623,8 +632,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         self.commandNotifications = commandNotifications
         self.focusedOutputAnnouncements =
             focusedOutputAnnouncements ?? FocusedOutputAnnouncements(defaults: settingsDefaults)
+        self.soundEffects = soundEffects ?? SoundEffects(defaults: settingsDefaults)
         self.settingsDefaults = settingsDefaults
         super.init()
+        self.soundEffects.isPaneStillWaiting = { [weak self] paneID in
+            self?.windows.contains { controller in
+                controller.navigator.entries.contains {
+                    $0.id == paneID && $0.status.phase == .needsInput
+                }
+            } == true
+        }
         self.focusedOutputAnnouncements.isCurrentPane = { [weak self] pane in
             self?.currentFocusedTerminalPane() === pane
         }
@@ -866,6 +883,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         commandNotifications.shutdown()
         secureKeyboardEntry.shutdown()
         focusedOutputAnnouncements.shutdown()
+        soundEffects.shutdown()
         for controller in windows {
             controller.grid.terminateSessions()
         }
@@ -898,6 +916,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         commandNotifications.toggle()
     }
 
+    @objc private func toggleSoundEffects(_: Any?) {
+        let prefs = SoundPreferences(defaults: settingsDefaults)
+        setSoundsEnabled(!prefs.isEnabled)
+    }
+
+    private func setSoundsEnabled(_ enabled: Bool) {
+        let prefs = SoundPreferences(defaults: settingsDefaults)
+        prefs.isEnabled = enabled
+        if !enabled { soundEffects.stopPreview() }
+        for window in windows { window.navigatorPreferencesChanged() }
+        settingsWindowController?.refresh()
+    }
+
+    private func applyEmulationPreferences() {
+        let settings = TerminalEmulationPreferences(defaults: settingsDefaults).settings
+        for window in windows {
+            window.grid.applyEmulationSettings(settings)
+        }
+        settingsWindowController?.refresh()
+    }
+
     @objc private func showAbout(_ sender: Any?) {
         NSApp.orderFrontStandardAboutPanel(options: AboutCredits.panelOptions())
     }
@@ -915,46 +954,128 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         if let settingsWindowController { return settingsWindowController }
         let controller = SettingsWindowController(
             defaults: settingsDefaults,
+            soundEffects: soundEffects,
             currentState: { [weak self] in
                 guard let self else { return nil }
+                let emulation = TerminalEmulationPreferences(defaults: self.settingsDefaults)
+                let sounds = SoundPreferences(defaults: self.settingsDefaults)
+                let navigator = NavigatorPreferences(defaults: self.settingsDefaults)
                 return TerminalSettingsState(
                     profiles: self.profileLibrary.profiles,
                     defaultProfileID: self.profileLibrary.activeID,
                     profilesAvailable: self.profileLibraryAvailable,
+                    cursorStyle: emulation.cursorStyle,
+                    optionKey: emulation.optionKey,
+                    bellMode: emulation.bellMode,
+                    scrollbackLines: emulation.scrollbackLines,
                     secureKeyboard: self.secureKeyboardEntry.isRequested,
                     notifications: self.commandNotifications.isEnabled,
                     checkingNotifications: self.commandNotifications.isCheckingPermission,
+                    soundsEnabled: sounds.isEnabled,
+                    urgentSoundsEnabled: sounds.urgentEnabled,
+                    completionSoundsEnabled: sounds.completionEnabled,
+                    activitySoundsEnabled: sounds.activityEnabled,
+                    muteSubtleWhenFocused: sounds.muteSubtleWhenFocused,
+                    soundVolume: sounds.volume,
                     focusedOutputAnnouncements: self.focusedOutputAnnouncements.isEnabled,
-                    navigatorDensity: NavigatorPreferences(defaults: self.settingsDefaults).density,
-                    navigatorReadsSessionFiles: NavigatorPreferences(
-                        defaults: self.settingsDefaults
-                    ).readsSessionFiles)
+                    navigatorDensity: navigator.density,
+                    navigatorReadsSessionFiles: navigator.readsSessionFiles)
             },
-            setDefaultProfile: { [weak self] id in
-                try self?.setDefaultProfile(id)
-            },
-            setSecureKeyboard: { [weak self] requested in
-                self?.setSecureKeyboardRequested(requested)
-            },
-            setNotifications: { [weak self] enabled in
-                guard let self, self.commandNotifications.isEnabled != enabled else { return }
-                self.commandNotifications.toggle()
-            },
-            setFocusedOutputAnnouncements: { [weak self] enabled in
-                guard let self else { return }
-                self.focusedOutputAnnouncements.isEnabled = enabled
-                self.refreshFocusedOutputAnnouncements()
-            },
-            setNavigatorDensity: { [weak self] density in
-                guard let self else { return }
-                NavigatorPreferences(defaults: self.settingsDefaults).density = density
-                for window in self.windows { window.navigatorPreferencesChanged() }
-            },
-            setNavigatorReadsSessionFiles: { [weak self] enabled in
-                guard let self else { return }
-                NavigatorPreferences(defaults: self.settingsDefaults).readsSessionFiles = enabled
-                for window in self.windows { window.navigatorPreferencesChanged() }
-            })
+            actions: SettingsActions(
+                setDefaultProfile: { [weak self] id in
+                    try self?.setDefaultProfile(id)
+                },
+                importTerminalPreferences: { [weak self] in
+                    self?.importTerminalPreferences(nil)
+                },
+                importTerminalFile: { [weak self] in
+                    self?.importTerminalFile(nil)
+                },
+                importClearDark: { [weak self] in
+                    self?.importClearDark(nil)
+                },
+                setCursorStyle: { [weak self] style in
+                    guard let self else { return }
+                    TerminalEmulationPreferences(defaults: self.settingsDefaults).cursorStyle =
+                        style
+                    self.applyEmulationPreferences()
+                },
+                setOptionKey: { [weak self] behavior in
+                    guard let self else { return }
+                    TerminalEmulationPreferences(defaults: self.settingsDefaults).optionKey =
+                        behavior
+                    self.applyEmulationPreferences()
+                },
+                setBellMode: { [weak self] mode in
+                    guard let self else { return }
+                    TerminalEmulationPreferences(defaults: self.settingsDefaults).bellMode = mode
+                    self.applyEmulationPreferences()
+                },
+                setScrollbackLines: { [weak self] lines in
+                    guard let self else { return }
+                    TerminalEmulationPreferences(defaults: self.settingsDefaults).scrollbackLines =
+                        lines
+                    self.applyEmulationPreferences()
+                },
+                setSecureKeyboard: { [weak self] requested in
+                    self?.setSecureKeyboardRequested(requested)
+                },
+                setNotifications: { [weak self] enabled in
+                    guard let self, self.commandNotifications.isEnabled != enabled else { return }
+                    self.commandNotifications.toggle()
+                },
+                setSoundsEnabled: { [weak self] enabled in
+                    self?.setSoundsEnabled(enabled)
+                },
+                setSoundCategoryEnabled: { [weak self] category, enabled in
+                    guard let self else { return }
+                    let prefs = SoundPreferences(defaults: self.settingsDefaults)
+                    switch category {
+                    case .urgent: prefs.urgentEnabled = enabled
+                    case .completion: prefs.completionEnabled = enabled
+                    case .activity: prefs.activityEnabled = enabled
+                    case .bell: break
+                    }
+                    self.settingsWindowController?.refresh()
+                },
+                setMuteSubtleWhenFocused: { [weak self] enabled in
+                    guard let self else { return }
+                    SoundPreferences(defaults: self.settingsDefaults).muteSubtleWhenFocused =
+                        enabled
+                    self.settingsWindowController?.refresh()
+                },
+                setSoundVolume: { [weak self] volume in
+                    guard let self else { return }
+                    SoundPreferences(defaults: self.settingsDefaults).volume = volume
+                    self.settingsWindowController?.refresh()
+                },
+                previewSound: { [weak self] cue in
+                    self?.soundEffects.preview(cue)
+                },
+                stopSoundPreview: { [weak self] in
+                    self?.soundEffects.stopPreview()
+                },
+                setFocusedOutputAnnouncements: { [weak self] enabled in
+                    guard let self else { return }
+                    self.focusedOutputAnnouncements.isEnabled = enabled
+                    self.refreshFocusedOutputAnnouncements()
+                },
+                setNavigatorDensity: { [weak self] density in
+                    guard let self else { return }
+                    NavigatorPreferences(defaults: self.settingsDefaults).density = density
+                    for window in self.windows { window.navigatorPreferencesChanged() }
+                },
+                setNavigatorReadsSessionFiles: { [weak self] enabled in
+                    guard let self else { return }
+                    NavigatorPreferences(defaults: self.settingsDefaults).readsSessionFiles =
+                        enabled
+                    for window in self.windows { window.navigatorPreferencesChanged() }
+                }
+            )
+        )
+        controller.model.hasActiveWindow = { [weak self] in
+            self?.targetTerminalWindow != nil
+        }
         settingsWindowController = controller
         return controller
     }
@@ -1046,11 +1167,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     }
 
     @objc private func importTerminalPreferences(_: Any?) {
-        guard profileLibraryAvailable, let controller = activeWindow,
+        guard profileLibraryAvailable, let controller = targetTerminalWindow,
             let window = controller.window,
             window.attachedSheet == nil
         else {
-            NSSound.beep()
+            soundEffects.nudge()
             return
         }
         do {
@@ -1089,11 +1210,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     }
 
     @objc private func importTerminalFile(_: Any?) {
-        guard profileLibraryAvailable, let controller = activeWindow,
+        guard profileLibraryAvailable, let controller = targetTerminalWindow,
             let window = controller.window,
             window.attachedSheet == nil
         else {
-            NSSound.beep()
+            soundEffects.nudge()
             return
         }
         guard let type = UTType(filenameExtension: "terminal") else {
@@ -1126,8 +1247,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     }
 
     @objc private func importClearDark(_: Any?) {
-        guard profileLibraryAvailable, let controller = activeWindow else {
-            NSSound.beep()
+        guard profileLibraryAvailable, let controller = targetTerminalWindow else {
+            soundEffects.nudge()
             return
         }
         do {
@@ -1475,6 +1596,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         windows.first { $0.window === NSApp.keyWindow }
     }
 
+    private var targetTerminalWindow: TerminalWindowController? {
+        activeWindow ?? windows.first { $0.window?.isMainWindow == true } ?? windows.last
+    }
+
     private func currentFocusedTerminalPane() -> TerminalPaneView? {
         let context = focusedPaneContext()
         guard context.applicationIsActive, context.windowIsKey,
@@ -1636,6 +1761,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         controller.grid.onExternalCommandFinished = { [weak self] duration in
             self?.commandNotifications.externalCommandFinished(after: duration)
         }
+        controller.grid.onTerminalBell = { [weak self] in
+            self?.soundEffects.playBell()
+        }
+        controller.grid.onSoftNudge = { [weak self] in
+            self?.soundEffects.nudge()
+        }
+        controller.navigator.onSoundTransitions = { [weak self] transitions in
+            self?.soundEffects.handleTransitions(transitions)
+        }
+        controller.navigator.onToggleSoundsRequested = { [weak self] in
+            self?.toggleSoundEffects(nil)
+        }
+        controller.navigator.onShowSettingsRequested = { [weak self] in
+            self?.showSettings(nil)
+        }
         controller.grid.onOverflow = { [weak self] directory in
             guard let self else {
                 return false
@@ -1665,6 +1805,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         addMenuItem(
             "Command Completion Notifications", key: "",
             action: #selector(toggleCommandCompletionNotifications(_:)), to: appMenu)
+        addMenuItem(
+            "Sound Effects", key: "",
+            action: #selector(toggleSoundEffects(_:)), to: appMenu)
         appMenu.addItem(.separator())
         appMenu.addItem(
             withTitle: "Quit Ottno Terminal",
@@ -1709,6 +1852,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         editMenu.addItem(.separator())
         editMenu.addItem(
             withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(.separator())
+        let findItem = NSMenuItem(title: "Find", action: nil, keyEquivalent: "")
+        let findMenu = NSMenu(title: "Find")
+        addTextFinderItem(
+            "Find…", key: "f", action: .showFindInterface, to: findMenu)
+        addTextFinderItem(
+            "Find Next", key: "g", action: .nextMatch, to: findMenu)
+        addTextFinderItem(
+            "Find Previous", key: "g", modifiers: [.command, .shift],
+            action: .previousMatch, to: findMenu)
+        addTextFinderItem(
+            "Use Selection for Find", key: "e", action: .setSearchString, to: findMenu)
+        addTextFinderItem(
+            "Hide Find Bar", key: "", action: .hideFindInterface, to: findMenu)
+        findItem.submenu = findMenu
+        editMenu.addItem(findItem)
         editItem.submenu = editMenu
 
         let viewItem = NSMenuItem(title: "View", action: nil, keyEquivalent: "")
@@ -1856,6 +2015,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             menuItem.state = commandNotifications.isEnabled ? .on : .off
             return !commandNotifications.isCheckingPermission
         }
+        if menuItem.action == #selector(toggleSoundEffects(_:)) {
+            menuItem.state = SoundPreferences(defaults: settingsDefaults).isEnabled ? .on : .off
+            return true
+        }
         if menuItem.action == #selector(toggleTranslucentBackground(_:)) {
             menuItem.state = activeWindow?.usesTranslucentBackground == true ? .on : .off
             return activeWindow != nil
@@ -1931,6 +2094,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.keyEquivalentModifierMask = modifiers
         item.target = self
+        menu.addItem(item)
+        return item
+    }
+
+    @discardableResult
+    private func addTextFinderItem(
+        _ title: String,
+        key: String,
+        modifiers: NSEvent.ModifierFlags = [.command],
+        action: NSTextFinder.Action,
+        to menu: NSMenu
+    ) -> NSMenuItem {
+        let item = NSMenuItem(
+            title: title, action: #selector(NSResponder.performTextFinderAction(_:)),
+            keyEquivalent: key)
+        item.keyEquivalentModifierMask = modifiers
+        item.tag = action.rawValue
         menu.addItem(item)
         return item
     }

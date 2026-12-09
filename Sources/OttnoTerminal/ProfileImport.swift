@@ -119,13 +119,21 @@ final class ClearDarkOfferViewController: NSTitlebarAccessoryViewController {
 
     override func loadView() {
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 38))
+        let iconView = NSImageView(image: UIIcons.image(for: .palette))
+        iconView.contentTintColor = .secondaryLabelColor
+        iconView.imageScaling = .scaleProportionallyDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.widthAnchor.constraint(equalToConstant: 14).isActive = true
+        iconView.heightAnchor.constraint(equalToConstant: 14).isActive = true
+        iconView.setAccessibilityElement(false)
         let message = NSTextField(labelWithString: "Try Clear Dark font and colors from Terminal.")
         message.lineBreakMode = .byTruncatingTail
         message.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let use = NSButton(title: "Use Clear Dark", target: self, action: #selector(usePressed))
         let dismiss = NSButton(title: "Not Now", target: self, action: #selector(dismissPressed))
-        let stack = NSStackView(views: [message, use, dismiss])
+        let stack = NSStackView(views: [iconView, message, use, dismiss])
         stack.orientation = .horizontal
+        stack.alignment = .centerY
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(stack)

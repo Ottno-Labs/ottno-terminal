@@ -55,3 +55,18 @@ Anthropic, PBC. Codex is a trademark of OpenAI. Antigravity is a trademark of Go
 is a trademark of Amazon.com, Inc. or its affiliates. OpenCode is a trademark of Anomaly. The
 icons only identify which agent runs in a pane. Ottno Terminal and OttnoAI are not affiliated
 with, sponsored by, or endorsed by these companies. See [TRADEMARKS.md](TRADEMARKS.md).
+
+### Font Awesome Free interface icons
+
+Settings categories, audio controls, and sidebar quick-action controls use monochrome vector path
+data from [Font Awesome Free](https://fontawesome.com) (`@fortawesome/free-solid-svg-icons`
+version `6.7.2`, <https://github.com/FortAwesome/Font-Awesome>), Copyright 2024 Fonticons, Inc.
+Icons are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0); see
+`ThirdPartyLicenses/fontawesome-free-LICENSE.txt`.
+
+Embedded icons in `Sources/OttnoTerminal/UIIcons.swift`: `fa-sliders`, `fa-palette`,
+`fa-keyboard`, `fa-bell`, `fa-bell-slash`, `fa-universal-access`, `fa-table-columns`,
+`fa-terminal`, `fa-i-cursor`, `fa-shield-halved`, `fa-volume-high`, `fa-volume-xmark`, `fa-play`,
+`fa-stop`, `fa-bolt`, `fa-circle-check`, `fa-wave-square`, `fa-folder-open`, `fa-plus`, and
+`fa-gear`. Each icon's SVG path is centered in a square viewBox with space-separated arc
+parameters for AppKit's SVG parser.

@@ -11,7 +11,7 @@ so every card uses the same states, the same five mode levels, and the same shor
 
 | | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI | OpenCode |
 | :- | :- | :- | :- | :- | :- | :- |
-| Recognized as | `copilot` | `claude` | `codex` | `agy` or `antigravity` | `kiro-cli`, or `kiro-cli-chat` and its `bun`/`node` runtime processes | `opencode`, or `opencode.exe` from npm |
+| Recognized as | `copilot` | `claude`, or `app=claude-code` | `codex` | `agy` or `antigravity` | `kiro-cli`, or `kiro-cli-chat` and its `bun`/`node` runtime processes | `opencode`, or `opencode.exe` from npm |
 | State comes from | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report, then its rollout file | OSC 7501 report | OSC 7501 report, then its session file | OSC 7501 report |
 | Says why it is waiting | Yes | As reported | Yes | As reported | As reported | Yes |
 | Done | Reported | Reported | Reported | Reported | Reported | When a turn ends, since it reports Ready instead |
@@ -57,7 +57,7 @@ there without view changes.
 | Plan | Plan | Plan | Plan | Plan | Plan, Spec | |
 | Auto-edit | | Accept Edits | On request, workspace-write | Accept Edits | | |
 | Autonomous | Autopilot | Auto, Don't Ask | Never ask (read-only or workspace-write), Approve for me | Auto | Cloud sandbox (`--cloud`) | |
-| Unrestricted | | Bypass Permissions | Never ask with full access, Bypass approvals and sandbox | Always Proceed | Trust all tools (`-a`) | Auto Accept (`--auto`) |
+| Unrestricted | All permissions (`--allow-all`, `--yolo`) | Bypass Permissions | Never ask with full access, Bypass approvals and sandbox | Always Proceed | Trust all tools (`-a`) | Auto Accept (`--auto`) |
 
 A command line that does not settle the mode, or gives conflicting flags, claims no mode. Unless
 a session file supplies one, the header and card then show only the agent's name. A mode a
