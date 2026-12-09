@@ -70,9 +70,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Ottno Terminal (Dev)</string>
+    <string>Ottno Terminal</string>
     <key>CFBundleDisplayName</key>
-    <string>Ottno Terminal (Dev)</string>
+    <string>Ottno Terminal</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
