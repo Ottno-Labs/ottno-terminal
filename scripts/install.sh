@@ -27,8 +27,6 @@ app="$stage/Ottno Terminal.app"
 ditto "$root/.build/OttnoTerminal.app" "$app"
 plist="$app/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string "$id" "$plist"
-plutil -replace CFBundleName -string 'Ottno Terminal' "$plist"
-plutil -replace CFBundleDisplayName -string 'Ottno Terminal' "$plist"
 codesign --force --deep --options runtime --sign - "$app"
 codesign --verify --deep --strict "$app"
 

@@ -36,7 +36,7 @@ swift format lint --recursive --strict Sources Tests Package.swift scripts/make-
 scripts/run.sh
 ```
 
-`scripts/run.sh` builds and opens **Ottno Terminal (Dev)**, which has its own bundle identifier
+`scripts/run.sh` builds and opens **Ottno Terminal**, which has its own bundle identifier
 and preferences, so it doesn't affect an installed copy.
 
 With only the Command Line Tools, `swift test` can fail with "plugin for module 'TestingMacros'

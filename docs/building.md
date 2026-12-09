@@ -38,7 +38,7 @@ cd ottno-terminal
 scripts/run.sh
 ```
 
-`scripts/run.sh` runs `scripts/build-app.sh` and opens **Ottno Terminal (Dev)**. The build script
+`scripts/run.sh` runs `scripts/build-app.sh` and opens **Ottno Terminal**. The build script
 compiles a debug build, assembles `.build/OttnoTerminal.app` with the app icon, license files,
 and third-party notices, signs it ad hoc, and verifies the signature. It assembles the bundle in
 `.build/app-staging` and replaces the app only after verification, so an interrupted build can't
