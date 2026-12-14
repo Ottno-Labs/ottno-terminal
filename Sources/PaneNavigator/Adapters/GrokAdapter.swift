@@ -3,9 +3,10 @@ import Foundation
 /// SpaceXSI's Grok Build. Its Homebrew cask links `grok` to one native file named for its
 /// version (`agent-host-<version>-macos-<arch>`), so the pane's process carries that name. The
 /// interface asks the terminal whether it understands OSC 7501 and then reports `app=grok`:
-/// `idle`, `working`, `blocked` with `kind=permission`, and `done`, with child records for
-/// subagents. It titles the terminal `<spinner> - <activity> - <session title> - grok` while it
-/// works. Its plain-text files supply the first prompt; the mode comes only from launch flags.
+/// `idle`, `working`, `blocked` with `kind=permission`, and `done` when its pane is out of focus,
+/// with child records for subagents. It titles the terminal
+/// `<spinner> - <activity> - <session title> - grok` while it works. Its plain-text files supply
+/// the first prompt; the mode comes only from launch flags.
 public struct GrokAdapter: AgentAdapter {
     public init() {}
 
@@ -25,6 +26,22 @@ public struct GrokAdapter: AgentAdapter {
         level: .unrestricted, nativeName: "Always-approve")
 
     public let modes = [ask, plan, autoReview, alwaysApprove]
+
+    /// Grok reports `done` only while the terminal's focus reports say its pane is out of
+    /// focus. A turn that ends while the operator watches the pane reports `idle` straight
+    /// after `working`, so that idle ends the turn too, and the Done stays until the next turn.
+    /// A turn the operator stops last reports `Cancelling`, and a `!` shell command `Working`;
+    /// idle after either is Ready, as is idle after a request such as trusting a new folder.
+    public func idleEndsTurn(after previous: PaneStatus) -> Bool {
+        switch previous.phase {
+        case .done: true
+        case .working: !Self.workingMessagesEndingNoTurn.contains(previous.message ?? "")
+        case .idle, .needsInput, .error: false
+        }
+    }
+
+    /// The last `working` messages, seen in Grok Build 2.0.21, before an idle that ends no turn.
+    static let workingMessagesEndingNoTurn: Set<String> = ["Cancelling", "Working"]
 
     /// Subcommands `grok --help` lists, with their aliases. Any other first word starts the
     /// prompt.

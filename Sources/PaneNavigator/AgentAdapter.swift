@@ -111,6 +111,12 @@ public protocol AgentAdapter: Sendable {
     /// `idle` instead has the end of a turn shown as Done until its next turn, as a title is.
     var reportsDone: Bool { get }
 
+    /// Whether an `idle` report from the same process ends the turn `previous` describes, so
+    /// the pane shows Done until the agent's next turn. By default only an agent that never
+    /// reports `done` ends a turn this way; one that reports it only some of the time says
+    /// which states and messages come before an idle that ends a turn.
+    func idleEndsTurn(after previous: PaneStatus) -> Bool
+
     /// The state a sanitized terminal title shows, for agents whose state source is the title.
     func titleState(fromTitle title: String) -> AgentTitleState?
 
@@ -137,6 +143,7 @@ public protocol AgentAdapter: Sendable {
 extension AgentAdapter {
     public var stateSource: AgentStateSource { .programStatus }
     public var reportsDone: Bool { true }
+    public func idleEndsTurn(after previous: PaneStatus) -> Bool { !reportsDone }
     public func titleState(fromTitle title: String) -> AgentTitleState? { nil }
     public var titleCarriesPrompt: Bool { false }
     public func activity(fromTitle title: String) -> String? { title }

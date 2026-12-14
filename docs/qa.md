@@ -99,7 +99,10 @@ private paths in findings.
   Auto Accept answers makes the card, the ring, or the Dock badge flicker.
 - Start `grok` in a folder it does not trust yet. The card should say **Needs permission** until
   the folder is trusted, then **Ready**. Type a prompt: the card should say **Working**, show the
-  prompt as its intent, and say **Done** when the turn ends. Start `grok --permission-mode plan`
+  prompt as its intent, and say **Done** when the turn ends. Check the end of a turn both in the
+  focused pane and while another pane or app has focus: each time the card should say **Done**
+  and the Work done sound should play. Stop a turn with Ctrl+C and run a `!` shell command: each
+  should end at **Ready** without the Work done sound. Start `grok --permission-mode plan`
   and `grok --yolo`: the header and card should show **Grok · Plan** and
   **Grok · Always-approve**; plain `grok` shows only **Grok**. Under
   `grok --permission-mode default`, ask for a file edit and a subagent, and check each request

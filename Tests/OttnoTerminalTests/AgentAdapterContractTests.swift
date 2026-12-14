@@ -155,6 +155,15 @@ private let sessionTitleFixtures: [AgentKind: [(title: String, name: String?)]] 
 /// Titles and the state each one shows, for agents whose state source is the title.
 private let titleFixtures: [AgentKind: [(title: String, state: AgentTitleState)]] = [:]
 
+/// For agents that report `done` only some of the time, the last `working` messages after which
+/// `idle` from the same process ends a turn, and those after which it does not.
+private let idleTurnEndFixtures: [AgentKind: (endsTurn: [String?], endsNoTurn: [String?])] = [
+    .grok: (
+        endsTurn: ["Responding", "Thinking", "Running Write `note.txt`", nil],
+        endsNoTurn: ["Cancelling", "Working"]
+    )
+]
+
 /// Titles carrying glyph prefixes that program-status agents must not treat as state.
 private let sampleStateTitles = [
     "◇  Ready (project)      ", "✦  Working… (project)", "✋  Action Required (project)",
@@ -162,13 +171,15 @@ private let sampleStateTitles = [
 
 private func signals(
     for kind: AgentKind, state: ReportedProgramStatus.State? = nil,
-    reason: ReportedProgramStatus.Kind? = nil, title: String? = nil
+    reason: ReportedProgramStatus.Kind? = nil, message: String? = nil, title: String? = nil
 ) -> PaneSignals {
     let executable = kind.adapter.recognition.executables.sorted()[0]
     return PaneSignals(
         foregroundExecutable: executable, foregroundPID: 4242, foregroundArguments: [executable],
         terminalTitle: title,
-        reportedStatus: state.map { ReportedProgramStatus(app: nil, state: $0, kind: reason) })
+        reportedStatus: state.map {
+            ReportedProgramStatus(app: nil, state: $0, kind: reason, message: message)
+        })
 }
 
 @Test(arguments: AgentKind.allCases)
@@ -410,10 +421,11 @@ func titleStateInfersDoneAndNeverGuessesWhyTheAgentWaits(kind: AgentKind) throws
 func theEndOfATurnReadsAsDoneWhetherOrNotTheAgentReportsIt(kind: AgentKind) {
     func resolve(
         _ state: ReportedProgramStatus.State, _ reason: ReportedProgramStatus.Kind? = nil,
-        after previous: PaneStatus?
+        message: String? = nil, after previous: PaneStatus?
     ) -> PaneStatus {
         PaneStatus.resolve(
-            signals(for: kind, state: state, reason: reason), previous: previous, now: now)
+            signals(for: kind, state: state, reason: reason, message: message),
+            previous: previous, now: now)
     }
     let adapter = kind.adapter
     let started = resolve(.idle, after: nil)
@@ -424,20 +436,41 @@ func theEndOfATurnReadsAsDoneWhetherOrNotTheAgentReportsIt(kind: AgentKind) {
     #expect(ended.attentionLevel == .review)
     #expect(ended.source == .terminalProtocol)
 
-    let idleAfterWork = resolve(.idle, after: working)
-    guard !adapter.reportsDone else {
-        // An agent that reports done means idle as ready.
-        #expect(idleAfterWork.label == "Ready")
-        return
+    if adapter.reportsDone {
+        guard let fixture = idleTurnEndFixtures[kind] else {
+            // An agent that always reports done means idle as ready.
+            #expect(resolve(.idle, after: working).label == "Ready")
+            return
+        }
+        for message in fixture.endsTurn {
+            let last = resolve(.working, message: message, after: started)
+            let idle = resolve(.idle, after: last)
+            #expect(idle.label == "Done", "\(kind) \(message ?? "no message")")
+            #expect(idle.attentionLevel == .review)
+            // Done stays until the next turn, also once it has been seen.
+            let seen = resolve(.idle, after: idle.marked(acknowledged: true))
+            #expect(seen.label == "Done")
+            #expect(seen.attentionLevel == .none)
+            #expect(resolve(.working, after: seen).label == "Working")
+        }
+        for message in fixture.endsNoTurn {
+            let last = resolve(.working, message: message, after: started)
+            #expect(resolve(.idle, after: last).label == "Ready", "\(kind) \(message ?? "-")")
+        }
+        // A request answered without a turn, such as trusting a folder, leaves it ready.
+        let asked = resolve(.blocked, .permission, after: started)
+        #expect(resolve(.idle, after: asked).label == "Ready")
+        #expect(resolve(.idle, after: resolve(.error, after: working)).label == "Ready")
+    } else {
+        // Done stays until the next turn, also once it has been seen.
+        let seen = resolve(.idle, after: ended.marked(acknowledged: true))
+        #expect(seen.label == "Done")
+        #expect(seen.attentionLevel == .none)
+        #expect(resolve(.working, after: seen).label == "Working")
+        // A wait that ends without more work is also the end of a turn.
+        let waiting = resolve(.blocked, .permission, after: working)
+        #expect(resolve(.idle, after: waiting).label == "Done")
     }
-    // Done stays until the next turn, also once it has been seen.
-    let seen = resolve(.idle, after: ended.marked(acknowledged: true))
-    #expect(seen.label == "Done")
-    #expect(seen.attentionLevel == .none)
-    #expect(resolve(.working, after: seen).label == "Working")
-    // A wait that ends without more work is also the end of a turn.
-    let waiting = resolve(.blocked, .permission, after: working)
-    #expect(resolve(.idle, after: waiting).label == "Done")
     // Another process of the same agent starts ready.
     var restarted = signals(for: kind, state: .idle)
     restarted.foregroundPID = 9
