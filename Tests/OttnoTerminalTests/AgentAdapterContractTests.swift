@@ -152,6 +152,18 @@ func adapterIsRecognizedByItsExecutablesHostedScriptsAndReportedApps(kind: Agent
         #expect(AgentKind(executable: name.uppercased()) == kind)
         #expect(AgentKind.mayLaunch(executable: name))
     }
+    for base in recognition.versionedExecutables {
+        for name in ["\(base)-2.0.21-macos-aarch64", "\(base)-1", "\(base)-10.4"] {
+            #expect(AgentKind(executable: name) == kind, "\(name)")
+            #expect(AgentKind(executable: name.uppercased()) == kind, "\(name)")
+            #expect(AgentKind.mayLaunch(executable: name), "\(name)")
+        }
+        // Only a version follows the base; other suffixes, and the base alone, are other programs.
+        for name in [base, "\(base)-", "\(base)-daemon", "\(base)2.0", "x-\(base)-2.0"] {
+            #expect(AgentKind(executable: name) == nil, "\(name)")
+            #expect(!AgentKind.mayLaunch(executable: name), "\(name)")
+        }
+    }
     for script in recognition.hostedScripts {
         #expect(
             AgentKind(executable: "node", arguments: ["node", "--no-warnings", "/x/bin/\(script)"])
@@ -177,12 +189,17 @@ func adapterIsRecognizedByItsExecutablesHostedScriptsAndReportedApps(kind: Agent
 
 @Test func noTwoAdaptersClaimTheSameExecutableScriptOrReportedApp() {
     var executables: [String: AgentKind] = [:]
+    var versioned: [String: AgentKind] = [:]
     var scripts: [String: AgentKind] = [:]
     var apps: [String: AgentKind] = [:]
     for adapter in AgentRegistry.adapters {
         for name in adapter.recognition.executables {
             #expect(executables.updateValue(adapter.kind, forKey: name) == nil)
             #expect(!PaneProcessClassifier.isShell(name))
+        }
+        for base in adapter.recognition.versionedExecutables {
+            #expect(versioned.updateValue(adapter.kind, forKey: base) == nil)
+            #expect(!PaneProcessClassifier.isShell("\(base)-1"))
         }
         for name in adapter.recognition.hostedScripts {
             #expect(scripts.updateValue(adapter.kind, forKey: name) == nil)
@@ -191,7 +208,24 @@ func adapterIsRecognizedByItsExecutablesHostedScriptsAndReportedApps(kind: Agent
             #expect(apps.updateValue(adapter.kind, forKey: name) == nil)
         }
     }
+    // A versioned base never also names another agent's executable.
+    for base in versioned.keys {
+        #expect(executables[base] == nil || executables[base] == versioned[base])
+    }
     #expect(AgentRegistry.adapters.map(\.kind) == AgentKind.allCases)
+}
+
+@Test func versionedExecutableNamesMatchOnlyABaseFollowedByAVersion() {
+    let recognition = AgentRecognition(executables: ["tool"], versionedExecutables: ["tool-host"])
+    #expect(recognition.matches(executable: "tool", arguments: []))
+    #expect(recognition.matches(executable: "tool-host-2.0.21-macos-aarch64", arguments: []))
+    #expect(recognition.matches(executable: "TOOL-HOST-3", arguments: []))
+    for name in ["tool-host", "tool-host-", "tool-host-daemon", "tool-host-v2", "tool-hosts-2"] {
+        #expect(!recognition.matches(executable: name, arguments: []), "\(name)")
+    }
+    // Without versioned names, recognition is unchanged.
+    #expect(AgentRecognition(executables: ["tool"]).versionedExecutables.isEmpty)
+    #expect(!AgentRecognition(executables: ["tool"]).matches(executable: "tool-2", arguments: []))
 }
 
 @Test(arguments: AgentKind.allCases)

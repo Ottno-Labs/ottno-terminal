@@ -5,6 +5,11 @@ import Foundation
 public struct AgentRecognition: Equatable, Sendable {
     /// Names of the agent's own executable.
     public var executables: Set<String>
+    /// Base names of an executable whose file name carries its version, as in
+    /// `agent-host-2.0.21-macos-aarch64` for `agent-host`. A name matches when it is the base,
+    /// a hyphen, and then a digit; the base alone does not match. A package manager that links
+    /// a short command to such a file leaves the pane's process with the file's name.
+    public var versionedExecutables: Set<String>
     /// Script file names a JavaScript runtime runs for this agent.
     public var hostedScripts: Set<String>
     /// Path fragments that identify the agent's package when a runtime hosts it.
@@ -13,10 +18,12 @@ public struct AgentRecognition: Equatable, Sendable {
     public var reportedApps: Set<String>
 
     public init(
-        executables: Set<String>, hostedScripts: Set<String> = [],
-        hostedPathMarkers: [String] = [], reportedApps: Set<String> = []
+        executables: Set<String>, versionedExecutables: Set<String> = [],
+        hostedScripts: Set<String> = [], hostedPathMarkers: [String] = [],
+        reportedApps: Set<String> = []
     ) {
         self.executables = executables
+        self.versionedExecutables = versionedExecutables
         self.hostedScripts = hostedScripts
         self.hostedPathMarkers = hostedPathMarkers
         self.reportedApps = reportedApps
@@ -31,9 +38,23 @@ public struct AgentRecognition: Equatable, Sendable {
         "--package", "--max-old-space-size",
     ]
 
+    /// Whether the lowercased executable name is one of the agent's own.
+    func claims(executable name: String) -> Bool {
+        executables.contains(name)
+            || versionedExecutables.contains { Self.isVersioned(name, base: $0) }
+    }
+
+    private static func isVersioned(_ name: String, base: String) -> Bool {
+        let prefix = base + "-"
+        guard name.hasPrefix(prefix), let next = name.dropFirst(prefix.count).first else {
+            return false
+        }
+        return next.isASCII && next.isNumber
+    }
+
     func matches(executable: String, arguments: [String]) -> Bool {
         let name = executable.lowercased()
-        if executables.contains(name) { return true }
+        if claims(executable: name) { return true }
         guard Self.runtimeHosts.contains(name),
             let script = Self.hostedScriptArgument(in: arguments)
         else { return false }
@@ -144,7 +165,7 @@ public enum AgentRegistry {
     public static func mayLaunch(executable: String?) -> Bool {
         guard let name = executable?.lowercased() else { return false }
         return AgentRecognition.runtimeHosts.contains(name)
-            || adapters.contains { $0.recognition.executables.contains(name) }
+            || adapters.contains { $0.recognition.claims(executable: name) }
     }
 }
 
