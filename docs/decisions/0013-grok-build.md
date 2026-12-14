@@ -4,8 +4,8 @@ Date: 2026-12-13
 
 Status: implemented. Recognition, state, the end of a turn, the launch-flag modes, and the
 first prompt were checked against Grok Build 2.0.21, installed from Homebrew, under SwiftTerm's
-emulator at the commit Ottno pins and with Ottno's terminal identity. "Still to verify" lists
-the rest.
+emulator at the commit Ottno pins and with Ottno's terminal identity, and then in Ottno's own
+pane session started from a login shell. "Still to verify" lists the rest.
 
 ## Decision
 
@@ -39,6 +39,10 @@ with a space in its name. No prompt text, paths, or tokens were recorded.
 | Window title | `grok` when ready before a session has a title. While working, `<spinner> - <activity> - grok`, and `<spinner> - <activity> - <session title> - grok` once a title exists; the spinner is one braille character. Waiting for the operator adds `⚠ Action required - ` in front. Ready after a turn, `<session title> - grok`. Long items are cut to about 40 characters with `…`. |
 | `active_sessions.json` | One entry per running interface: `session_id`, `pid`, `pid_start`, `cwd`, `opened_at`. `pid` is the interface's own process, `pid_start` is its start time in microseconds since 1970 (equal to libproc's), and `cwd` is the resolved working folder. The entry is removed when Grok quits. |
 | Prompt history | `sessions/<percent-encoded cwd>/prompt_history.jsonl`, one line per prompt with `timestamp`, `session_id`, `prompt`, and `is_bash`. A `!` shell command has `is_bash` true. No per-session folder sits beside it; the sessions are in SQLite databases. |
+
+In Ottno's pane session, with a login shell that ran `grok --permission-mode plan`, the pane's
+foreground was `agent-host-2.0.21-macos-aarch64` and its status read **Grok · Plan**, Ready,
+then Working with the first prompt found by the reader, then Done.
 
 These come from Grok Build's own documentation, shipped with the CLI:
 
@@ -126,8 +130,8 @@ Grok is a trademark of SpaceXSI. The notice in the README, `TRADEMARKS.md`,
 
 ## Still to verify
 
-- The same sequence in an Ottno Terminal pane started from a login shell, rather than in
-  SwiftTerm run directly.
+- The app's window by hand: the header chip, the card, the icon in light and dark appearance,
+  the Dock badge, and the Settings switch, as the [QA checklist](../qa.md) describes.
 - `blocked` with `kind=question` or `kind=auth`, and `error`, which were not seen.
 - Two Grok panes at once, and one Grok process with several sessions open from its dashboard,
   where the child records name sessions.
