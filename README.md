@@ -45,6 +45,7 @@ app, to the SwiftTerm library it uses, or to the built binary.
   | `~/.gemini/antigravity-cli` | Antigravity CLI |
   | `~/.kiro` | Kiro CLI |
   | `~/.config/opencode/cli.json` | OpenCode, only its permission setting |
+  | `~/.grok` | Grok Build, only its list of running sessions and its prompt history |
 
   OpenCode keeps its sessions in a database the app never opens, so its cards show no first
   prompt. The first prompt you gave any other agent appears on the pane's card, so anyone who
@@ -53,8 +54,8 @@ app, to the SwiftTerm library it uses, or to the built binary.
   navigator uses only what the terminal itself reports. [Agent support](docs/agents.md) has the
   details.
 - **Process information** about each pane's shell and the programs it runs: names, arguments,
-  working folders, open file paths, and parent processes. This identifies agents and sets pane
-  titles.
+  working folders, open file paths, parent processes, and start times. This identifies agents and
+  sets pane titles.
 - **The current git branch** of each pane's folder, read from `.git/HEAD` without running `git`.
 - **Terminal.app profiles**, only when you choose to import them.
 
@@ -76,9 +77,9 @@ output are not restored.
 The navigator on the left lists every pane with its name, intent, the agent running in it and its
 mode (for example **Copilot · Plan**), and whether the agent is working, done, or needs you. Agent
 pane headers show the agent's icon and mode as well. It recognizes Copilot CLI, Claude Code,
-Codex, Antigravity CLI, Kiro CLI, and OpenCode. By default it appears when an agent is present.
-Use ⌃⌘S to keep it shown or hidden, or View > Show Navigator Automatically to restore that
-behavior. Jump to the next waiting pane with ⇧⌘U.
+Codex, Antigravity CLI, Kiro CLI, OpenCode, and Grok Build. By default it appears when an agent
+is present. Use ⌃⌘S to keep it shown or hidden, or View > Show Navigator Automatically to restore
+that behavior. Jump to the next waiting pane with ⇧⌘U.
 
 Secure Keyboard Entry, Option-as-Meta behavior, cursor style, scrollback depth, studio-balanced
 notification sound cues, and background command completion notifications can be configured in
@@ -136,5 +137,6 @@ Ottno and the Ottno logo are trademarks of OttnoAI Inc.; [TRADEMARKS.md](TRADEMA
 how forks can use them. GitHub Copilot is a trademark of GitHub, Inc. Claude and Claude Code are
 trademarks of Anthropic, PBC. Codex is a trademark of OpenAI. Antigravity is a trademark of Google
 LLC. Kiro is a trademark of Amazon.com, Inc. or its affiliates. OpenCode is a trademark of
-Anomaly. Ottno Terminal uses these names and icons only to identify which agent runs in a pane.
-Ottno Terminal and OttnoAI are not affiliated with, sponsored by, or endorsed by these companies.
+Anomaly. Grok is a trademark of SpaceXSI. Ottno Terminal uses these names and icons only to
+identify which agent runs in a pane. Ottno Terminal and OttnoAI are not affiliated with,
+sponsored by, or endorsed by these companies.

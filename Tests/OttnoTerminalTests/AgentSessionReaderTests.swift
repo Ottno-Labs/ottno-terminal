@@ -438,9 +438,11 @@ private func readerAndPIDFile(
 private struct StubInspector: ProcessInspecting {
     var openFiles: [Int32: [String]] = [:]
     var parents: [Int32: Int32] = [:]
+    var starts: [Int32: UInt64] = [:]
 
     func openFilePaths(pid: Int32) -> [String]? { openFiles[pid] }
     func parentPID(of pid: Int32) -> Int32? { parents[pid] }
+    func startTime(of pid: Int32) -> UInt64? { starts[pid] }
 }
 
 /// The path the system reports for an open file: its folder with links resolved, as in
@@ -525,6 +527,12 @@ private func writeLines(_ rows: [String], to file: URL) throws {
     #expect(inspector.parentPID(of: getpid()) == getppid())
     #expect(inspector.openFilePaths(pid: 0) == nil)
     #expect(inspector.parentPID(of: -1) == nil)
+    // This process started before now, and less than a day ago.
+    let started = try #require(inspector.startTime(of: getpid()))
+    let now = UInt64(Date().timeIntervalSince1970 * 1_000_000)
+    #expect(started <= now && started > now - 86_400_000_000)
+    #expect(inspector.startTime(of: getpid()) == started)
+    #expect(inspector.startTime(of: 0) == nil)
 }
 
 // MARK: Codex
@@ -1185,9 +1193,13 @@ private let kiroProcesses = StubInspector(parents: [300: 200, 200: 100, 100: 50,
     #expect(CodexAdapter().makeSessionReader() is CodexSessionReader)
     #expect(AntigravityAdapter().makeSessionReader() is AntigravitySessionReader)
     #expect(KiroAdapter().makeSessionReader() is KiroSessionReader)
-    // Antigravity CLI's files record only the first prompt; the others follow later changes.
+    #expect(GrokAdapter().makeSessionReader() is GrokSessionReader)
+    // Antigravity CLI's and Grok Build's files record only the first prompt; the others follow
+    // later changes.
     for kind in AgentKind.allCases {
-        #expect(kind.adapter.makeSessionReader()?.followsChanges == (kind != .antigravity))
+        #expect(
+            kind.adapter.makeSessionReader()?.followsChanges
+                == ![.antigravity, .grok].contains(kind))
     }
     #expect(CodexAdapter().modes.contains(CodexAdapter.plan))
     #expect(KiroAdapter().modes.contains(KiroAdapter.plan))
@@ -1196,6 +1208,209 @@ private let kiroProcesses = StubInspector(parents: [300: 200, 200: 100, 100: 50,
     // No launch flag selects Plan.
     #expect(CodexAdapter().launchMode(from: ["codex", "-a", "plan", "-s", "plan"]) == nil)
     #expect(KiroAdapter().launchMode(from: ["kiro-cli", "chat", "--mode", "plan"]) == nil)
+}
+
+// MARK: Grok Build
+
+// The Grok Build fixtures follow the key names Grok Build 2.0.21 writes; every value is
+// synthetic.
+
+private let grokSession = "0193e9a0-1c2d-7e3f-8a4b-5c6d7e8f9a0b"
+private let grokStart: UInt64 = 1_797_218_320_091_062
+private let grokFolderName = "%2Ftmp%2Fottno%20fixture%2Fapp.v2"
+
+private func writeActiveSessions(root: URL, _ entries: [[String: Any]]) throws {
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    try JSONSerialization.data(withJSONObject: entries)
+        .write(to: root.appendingPathComponent("active_sessions.json"))
+}
+
+private func activeEntry(
+    session: String = grokSession, pid: Int = 4242, start: UInt64? = grokStart,
+    cwd: String = workingDirectory
+) -> [String: Any] {
+    var entry: [String: Any] = [
+        "session_id": session, "pid": pid, "cwd": cwd, "opened_at": "2026-12-14T02:47:29Z",
+    ]
+    if let start { entry["pid_start"] = start }
+    return entry
+}
+
+private func grokPrompt(
+    _ prompt: String, session: String = grokSession, isBash: Bool = false
+) throws -> String {
+    try row([
+        "timestamp": "2026-12-14T02:46:13.201553Z", "session_id": session, "prompt": prompt,
+        "is_bash": isBash,
+    ])
+}
+
+@discardableResult
+private func writeGrokHistory(
+    root: URL, folder: String = grokFolderName, _ rows: [String]
+) throws -> URL {
+    let file = root.appendingPathComponent("sessions/\(folder)/prompt_history.jsonl")
+    try writeLines(rows, to: file)
+    return file.deletingLastPathComponent()
+}
+
+@Test func grokReaderTiesAPaneThroughItsActiveSessionEntry() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let folder = try writeGrokHistory(root: root, [])
+    try writeGrokHistory(root: root, folder: "%2Ftmp%2Fother", [])
+    let other = "0193e9a0-1c2d-7e3f-8a4b-000000000002"
+    func location(
+        _ entries: [[String: Any]], starts: [Int32: UInt64] = [4242: grokStart],
+        pid: Int32 = 4242
+    ) throws -> URL? {
+        try writeActiveSessions(root: root, entries)
+        return GrokSessionReader(root: root, inspector: StubInspector(starts: starts))
+            .sessionLocation(forPID: pid)
+    }
+    let own = folder.appendingPathComponent(grokSession)
+    let entries = [activeEntry(), activeEntry(session: other, pid: 5151, cwd: "/tmp/other")]
+    #expect(try location(entries)?.path == own.path)
+    #expect(try location(entries, pid: 5151)?.lastPathComponent == other)
+    // A recorded start that differs is an earlier process that had the same ID.
+    #expect(try location(entries, starts: [4242: grokStart + 1]) == nil)
+    // When either start is unknown, the process ID decides.
+    #expect(try location(entries, starts: [:])?.path == own.path)
+    #expect(try location([activeEntry(start: nil)])?.path == own.path)
+    #expect(try location(entries, pid: 7) == nil)
+    #expect(try location(entries, pid: 0) == nil)
+    #expect(try location([activeEntry(), activeEntry(session: other)]) == nil)
+    // Entries that cannot be used are skipped.
+    let unusable: [[String: Any]] = [
+        activeEntry(session: "../\(grokSession)"), activeEntry(cwd: "relative/app"),
+        ["session_id": grokSession, "pid": "4242", "cwd": workingDirectory], ["pid": 4242],
+    ]
+    #expect(try location(unusable) == nil)
+    #expect(try location(unusable + [activeEntry()])?.path == own.path)
+    // A working folder with no history folder has no session to read.
+    #expect(try location([activeEntry(cwd: "/tmp/elsewhere")]) == nil)
+    try Data("not json".utf8).write(to: root.appendingPathComponent("active_sessions.json"))
+    #expect(GrokSessionReader(root: root).sessionLocation(forPID: 4242) == nil)
+}
+
+@Test func grokReaderFindsShortenedFoldersByTheirCwdFile() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let long = "/tmp/" + String(repeating: "deep/", count: 60) + "app"
+    let slug = try writeGrokHistory(root: root, folder: "deep-deep-deep-3f9a1c2b", [])
+    try (long + "\n").write(
+        to: slug.appendingPathComponent(".cwd"), atomically: true, encoding: .utf8)
+    try writeActiveSessions(root: root, [activeEntry(cwd: long)])
+    let reader = GrokSessionReader(root: root, inspector: StubInspector())
+    #expect(
+        reader.sessionLocation(forPID: 4242)?.path == slug.appendingPathComponent(grokSession).path)
+
+    // A folder whose `.cwd` names another path is not the session's, whatever its name says.
+    try writeActiveSessions(root: root, [activeEntry()])
+    let encoded = try writeGrokHistory(root: root, [])
+    try "/tmp/unrelated".write(
+        to: encoded.appendingPathComponent(".cwd"), atomically: true, encoding: .utf8)
+    #expect(reader.sessionLocation(forPID: 4242) == nil)
+    // Two folders for one working folder tie the pane to neither.
+    try FileManager.default.removeItem(at: encoded.appendingPathComponent(".cwd"))
+    try workingDirectory.write(
+        to: slug.appendingPathComponent(".cwd"), atomically: true, encoding: .utf8)
+    #expect(reader.sessionLocation(forPID: 4242) == nil)
+}
+
+@Test func grokReaderTakesTheFirstPromptOfItsSessionOnly() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let folder = try writeGrokHistory(
+        root: root,
+        [
+            try grokPrompt("Another session's prompt", session: "0193e9a0-0000-7000-8000-0002"),
+            try grokPrompt("/resume-claude 2e22df6f"), try grokPrompt("  /rename Release"),
+            try grokPrompt("ls -la", isBash: true), "{not json", "",
+            try grokPrompt("Fix the\u{202E} login\n\ntest"), try grokPrompt("A later prompt"),
+        ])
+    let reader = GrokSessionReader(root: root, inspector: StubInspector())
+    let location = folder.appendingPathComponent(grokSession)
+    let details = try #require(reader.details(at: location))
+    #expect(details.sessionID == grokSession)
+    #expect(details.initialPrompt == "Fix the login test")
+    #expect(details.mode == nil)
+    #expect(details.recordsNoMode == false)
+    #expect(details.isTurnActive == nil)
+    #expect(details.name == nil)
+    #expect(reader.defaultMode() == nil)
+    #expect(reader.followsChanges == false)
+
+    // A session with no prompt yet has details without one.
+    let fresh = folder.appendingPathComponent("0193e9a0-0000-7000-8000-000000000009")
+    #expect(try #require(reader.details(at: fresh)).initialPrompt == nil)
+    // Locations outside `sessions/`, or with a session ID that could name another file, give
+    // nothing.
+    let outside = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: outside) }
+    try writeLines(
+        [try grokPrompt("Elsewhere")], to: outside.appendingPathComponent("x/prompt_history.jsonl"))
+    #expect(reader.details(at: outside.appendingPathComponent("x/\(grokSession)")) == nil)
+    #expect(reader.details(at: folder.appendingPathComponent("prompt_history.jsonl")) == nil)
+    #expect(reader.details(at: root.appendingPathComponent("sessions/\(grokSession)")) == nil)
+}
+
+@Test func grokReaderNeverFollowsLinksAndBoundsItsReads() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let outside = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: outside) }
+    let reader = GrokSessionReader(root: root, inspector: StubInspector())
+
+    // A linked `active_sessions.json` is not opened.
+    try writeActiveSessions(root: outside, [activeEntry()])
+    try writeGrokHistory(root: root, [try grokPrompt("Fix the login test")])
+    try FileManager.default.createSymbolicLink(
+        at: root.appendingPathComponent("active_sessions.json"),
+        withDestinationURL: outside.appendingPathComponent("active_sessions.json"))
+    #expect(reader.sessionLocation(forPID: 4242) == nil)
+    try FileManager.default.removeItem(at: root.appendingPathComponent("active_sessions.json"))
+
+    // Neither is one larger than the limit.
+    let padding = String(repeating: "x", count: GrokSessionReader.activeSessionsLimit)
+    try writeActiveSessions(root: root, [activeEntry(), ["padding": padding]])
+    #expect(reader.sessionLocation(forPID: 4242) == nil)
+    try writeActiveSessions(root: root, [activeEntry()])
+    #expect(reader.sessionLocation(forPID: 4242) != nil)
+
+    // A linked history folder or history file is not read.
+    let linkedFolder = try writeGrokHistory(
+        root: outside, folder: "%2Ftmp%2Flinked", [try grokPrompt("Linked")])
+    try FileManager.default.createSymbolicLink(
+        at: root.appendingPathComponent("sessions/%2Ftmp%2Flinked"),
+        withDestinationURL: linkedFolder)
+    try writeActiveSessions(root: root, [activeEntry(cwd: "/tmp/linked")])
+    #expect(reader.sessionLocation(forPID: 4242) == nil)
+    let history = root.appendingPathComponent("sessions/\(grokFolderName)/prompt_history.jsonl")
+    try FileManager.default.removeItem(at: history)
+    try FileManager.default.createSymbolicLink(
+        at: history, withDestinationURL: linkedFolder.appendingPathComponent("prompt_history.jsonl")
+    )
+    let location = root.appendingPathComponent("sessions/\(grokFolderName)/\(grokSession)")
+    #expect(try #require(reader.details(at: location)).initialPrompt == nil)
+
+    // Only the end of a long history is read.
+    try FileManager.default.removeItem(at: history)
+    let filler = try grokPrompt(
+        String(repeating: "y", count: 1_000), session: "0193e9a0-0000-7000-8000-0002")
+    let count = GrokSessionReader.historyLimit / filler.utf8.count + 1
+    try writeLines(
+        [try grokPrompt("Too early")] + Array(repeating: filler, count: count), to: history)
+    #expect(try #require(reader.details(at: location)).initialPrompt == nil)
+}
+
+@Test func grokRootHonorsGrokHomeOnlyWhenAbsolute() {
+    #expect(
+        GrokSessionReader.defaultRoot(environment: ["GROK_HOME": "/opt/grok"]).path == "/opt/grok")
+    #expect(
+        GrokSessionReader.defaultRoot(environment: ["GROK_HOME": "relative"]).lastPathComponent
+            == ".grok")
+    #expect(GrokSessionReader.defaultRoot(environment: [:]).lastPathComponent == ".grok")
 }
 
 // MARK: OpenCode

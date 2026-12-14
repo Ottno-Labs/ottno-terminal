@@ -159,6 +159,110 @@ private func copilotSignals(
     #expect(auto.agentDetail == "OpenCode unrestricted mode (Auto Accept)")
 }
 
+@Test func grokReadsItsReportsVersionedExecutableAndLaunchMode() {
+    // The cask links `grok` to one file named for its version; the pane sees that name.
+    #expect(AgentKind(executable: "agent-host-2.0.21-macos-aarch64") == .grok)
+    #expect(AgentKind(executable: "grok") == .grok)
+    #expect(AgentKind(reportedApp: "grok") == .grok)
+    #expect(AgentKind.mayLaunch(executable: "agent-host-2.0.21-macos-aarch64"))
+    #expect(AgentKind(executable: "agent") == nil)
+    #expect(AgentKind(executable: "agent-host") == nil)
+
+    // The records and titles Grok Build 2.0.21 sent in one session, in order. With subagents,
+    // the terminal keeps several records and the most urgent one is reported.
+    let executable = "agent-host-2.0.21-macos-aarch64"
+    func resolve(
+        _ state: ReportedProgramStatus.State, _ reason: ReportedProgramStatus.Kind? = nil,
+        message: String? = nil, title: String, after previous: PaneStatus?,
+        arguments: [String] = ["/opt/homebrew/bin/grok"]
+    ) -> PaneStatus {
+        PaneStatus.resolve(
+            PaneSignals(
+                foregroundExecutable: executable, foregroundPID: 4242,
+                foregroundArguments: arguments, terminalTitle: title,
+                reportedStatus: ReportedProgramStatus(
+                    app: "grok", state: state, kind: reason, message: message)),
+            previous: previous, now: now)
+    }
+    let arguments = ["/opt/homebrew/bin/grok", "--permission-mode", "default"]
+    let trust = resolve(
+        .blocked, .permission, message: "Trust this folder?", title: "grok", after: nil,
+        arguments: arguments)
+    #expect(trust.kind == .agent(.grok))
+    #expect(trust.label == "Needs permission")
+    #expect(trust.message == "Trust this folder?")
+    #expect(trust.mode == GrokAdapter.ask)
+    #expect(trust.agentLabel == "Grok · Ask")
+    #expect(trust.agentDetail == "Grok ask first mode (Ask)")
+
+    let ready = resolve(.idle, title: "grok", after: trust, arguments: arguments)
+    #expect(ready.label == "Ready")
+    let started = resolve(.idle, title: "grok", after: nil, arguments: arguments)
+    #expect(started.label == "Ready")
+    #expect(started.activity == nil)
+
+    let working = resolve(
+        .working, message: "Thinking", title: "⠼ - Thinking - grok", after: started,
+        arguments: arguments)
+    #expect(working.label == "Working")
+    #expect(working.activity == "Thinking")
+    #expect(working.sessionName == nil)
+
+    let waiting = resolve(
+        .blocked, .permission, message: "Allow Edit to note.txt?",
+        title: "⚠ Action required - ⠙ - Running Write `note.txt` - Create note.txt - grok",
+        after: working, arguments: arguments)
+    #expect(waiting.label == "Needs permission")
+    #expect(waiting.attentionLevel == .urgent)
+    #expect(waiting.activity == "Running Write `note.txt`")
+    // The title's session name is generated, not one the operator chose.
+    #expect(waiting.sessionName == nil)
+
+    // While a subagent works, the root reports working too.
+    let subagent = resolve(
+        .working, message: "Waiting for subagent…",
+        title: "⠹ - Waiting for subagent… - Create note.txt - grok", after: waiting,
+        arguments: arguments)
+    #expect(subagent.label == "Working")
+    #expect(subagent.activity == "Waiting for subagent…")
+
+    let finished = resolve(
+        .done, message: "Turn complete in 39s.", title: "Create note.txt - grok",
+        after: subagent, arguments: arguments)
+    #expect(finished.label == "Done")
+    #expect(finished.attentionLevel == .review)
+    #expect(finished.activity == nil)
+
+    let plan = resolve(
+        .idle, title: "grok", after: nil,
+        arguments: ["/opt/homebrew/bin/grok", "--permission-mode", "plan"])
+    #expect(plan.agentLabel == "Grok · Plan")
+    let plain = resolve(.idle, title: "grok", after: nil)
+    #expect(plain.mode == nil)
+    #expect(plain.agentLabel == "Grok")
+    let yolo = resolve(
+        .idle, title: "grok", after: nil, arguments: ["/opt/homebrew/bin/grok", "--yolo"])
+    #expect(yolo.agentLabel == "Grok · Always-approve")
+    #expect(yolo.agentDetail == "Grok unrestricted mode (Always-approve)")
+}
+
+@Test func grokTitlesGiveActivityOnlyWhileTheSpinnerShows() {
+    let adapter = GrokAdapter()
+    let cases: [(String, String?)] = [
+        ("⠹ - Waiting for response… - grok", "Waiting for response…"),
+        ("⠸ - Responding - Quit command ends the session - grok", "Responding"),
+        ("⚠ Action required - ⠧ - Running Write `/tmp/a.…", "Running Write `/tmp/a.…"),
+        ("⠋ - Running Bash `ls` - Fix the build - grok", "Running Bash `ls`"),
+        ("grok", nil), ("Create note.txt containing hi - grok", nil),
+        ("Reply with the single word ok and nothi… - grok", nil),
+        ("⚠ Action required - Trust this folder - grok", nil), ("⠹ - ", nil),
+        ("⠹ Thinking - grok", nil), ("x - Thinking - grok", nil), ("", nil),
+    ]
+    for (title, activity) in cases {
+        #expect(adapter.activity(fromTitle: title) == activity, "\(title)")
+    }
+}
+
 @Test func launchArgumentsSelectModeWithPlanTakingPrecedence() {
     func mode(_ arguments: String...) -> AgentMode? {
         CopilotLaunchArguments.mode(from: ["copilot"] + arguments)

@@ -2,13 +2,22 @@ import Darwin
 import Foundation
 
 /// Process facts a session reader uses to tie a pane's process to one session when the agent
-/// does not write its process ID into its session files.
+/// does not write its process ID into its session files, or to check that a process ID it does
+/// write still names the same process.
 public protocol ProcessInspecting: Sendable {
     /// Paths of the files the process has open, or nil when it cannot be inspected.
     func openFilePaths(pid: Int32) -> [String]?
 
     /// The process's parent, or nil when it cannot be inspected.
     func parentPID(of pid: Int32) -> Int32?
+
+    /// When the process started, in microseconds since 1970, or nil when it cannot be
+    /// inspected. Telling a process from a later one that reuses its ID needs it.
+    func startTime(of pid: Int32) -> UInt64?
+}
+
+extension ProcessInspecting {
+    public func startTime(of pid: Int32) -> UInt64? { nil }
 }
 
 /// Reads process metadata with libproc. It never reads a process's arguments, environment, or
@@ -52,10 +61,18 @@ public struct SystemProcessInspector: ProcessInspecting {
     }
 
     public func parentPID(of pid: Int32) -> Int32? {
+        bsdInfo(pid).flatMap { Int32(exactly: $0.pbi_ppid) }
+    }
+
+    public func startTime(of pid: Int32) -> UInt64? {
+        bsdInfo(pid).map { $0.pbi_start_tvsec * 1_000_000 + $0.pbi_start_tvusec }
+    }
+
+    private func bsdInfo(_ pid: Int32) -> proc_bsdinfo? {
         guard pid > 0 else { return nil }
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
-        return Int32(exactly: info.pbi_ppid)
+        return info
     }
 }
