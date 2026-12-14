@@ -12,8 +12,8 @@ test with Swift Testing via `swift test`, and format-check with
 - `Workspace`: pane identity, numbering, focus, undo state, and operator pane labels.
 - `PaneNavigator`: AppKit-free agent status model, the agent adapters and their contract
   ([agent support](agents.md)), untrusted-text sanitizing, session-file readers and the process
-  inspection some of them use (a process's open file paths and parent process ID, read with
-  libproc), git branch lookup, and the sidebar's ordering and summary rules.
+  inspection some of them use (a process's open file paths, parent process ID, and start time,
+  read with libproc), git branch lookup, and the sidebar's ordering and summary rules.
 - `TerminalKit`: SwiftTerm integration and process/session lifecycle.
 - `ThemeKit`: AppKit theme and profile support.
 - `OttnoTerminal`: native application, including the window shell and the SwiftUI navigator.
