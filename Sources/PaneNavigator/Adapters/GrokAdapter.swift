@@ -127,6 +127,6 @@ public struct GrokAdapter: AgentAdapter {
     }
 
     public func makeSessionReader() -> (any AgentSessionReader)? {
-        nil
+        GrokSessionReader()
     }
 }
