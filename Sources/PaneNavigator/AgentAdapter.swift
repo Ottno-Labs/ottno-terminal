@@ -188,15 +188,18 @@ struct LaunchFlags {
         case conflicting
     }
 
-    /// The value given as `--flag value` or `--flag=value`, lowercased.
-    func value(_ names: String...) -> Value {
+    /// The value given as `--flag value` or `--flag=value`, lowercased unless `lowercased` is
+    /// false, for agents that reject a value spelled with other capitals.
+    func value(_ names: String..., lowercased: Bool = true) -> Value {
         var seen = Set<String>()
         for (index, argument) in arguments.enumerated() {
             if names.contains(argument) {
                 guard index + 1 < arguments.count else { return .conflicting }
-                seen.insert(arguments[index + 1].lowercased())
+                let next = arguments[index + 1]
+                seen.insert(lowercased ? next.lowercased() : next)
             } else if let name = names.first(where: { argument.hasPrefix($0 + "=") }) {
-                seen.insert(String(argument.dropFirst(name.count + 1)).lowercased())
+                let given = String(argument.dropFirst(name.count + 1))
+                seen.insert(lowercased ? given.lowercased() : given)
             }
         }
         if seen.isEmpty { return .absent }

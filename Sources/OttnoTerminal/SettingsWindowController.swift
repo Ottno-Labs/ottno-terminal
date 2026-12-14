@@ -961,6 +961,7 @@ private struct NavigatorSettingsPane: View {
         (.antigravity, "~/.gemini/antigravity-cli", "OSC 7501 · presence lock & first prompt"),
         (.kiro, "~/.kiro", "OSC 7501 · session lease, prompt, Plan/Spec & turn state"),
         (.opencode, "~/.config/opencode/cli.json", "OSC 7501 · window title & Auto Accept"),
+        (.grok, "~/.grok", "OSC 7501 · launch-flag mode"),
     ]
 
     var body: some View {

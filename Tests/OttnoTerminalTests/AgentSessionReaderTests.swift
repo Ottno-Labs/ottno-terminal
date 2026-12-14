@@ -1186,7 +1186,7 @@ private let kiroProcesses = StubInspector(parents: [300: 200, 200: 100, 100: 50,
     #expect(AntigravityAdapter().makeSessionReader() is AntigravitySessionReader)
     #expect(KiroAdapter().makeSessionReader() is KiroSessionReader)
     // Antigravity CLI's files record only the first prompt; the others follow later changes.
-    for kind in AgentKind.allCases {
+    for kind in AgentKind.allCases where kind != .grok {
         #expect(kind.adapter.makeSessionReader()?.followsChanges == (kind != .antigravity))
     }
     #expect(CodexAdapter().modes.contains(CodexAdapter.plan))

@@ -80,6 +80,18 @@ private let probes: [AgentKind: (filled: [CGPoint], empty: [CGPoint])] = [
             .init(x: 22, y: 12), .init(x: 12, y: 1), .init(x: 12, y: 23),
         ]
     ),
+    .grok: (
+        // The left arc and its top, the lower bowl, the right stroke, and the upper slash.
+        filled: [
+            .init(x: 4.5, y: 12), .init(x: 12, y: 4.5), .init(x: 8, y: 6.5),
+            .init(x: 13, y: 19.75), .init(x: 20.5, y: 12), .init(x: 18.5, y: 17.5),
+        ],
+        // Inside the left arc, inside the bowl, and outside the corners.
+        empty: [
+            .init(x: 9, y: 9), .init(x: 14.5, y: 6.5), .init(x: 16, y: 15), .init(x: 1, y: 1),
+            .init(x: 23, y: 12), .init(x: 2, y: 18), .init(x: 12, y: 23), .init(x: 18.5, y: 2),
+        ]
+    ),
 ]
 
 /// Draws the icon at 2 pixels per point and returns each pixel's opacity, row by row from the
