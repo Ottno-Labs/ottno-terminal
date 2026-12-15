@@ -236,9 +236,12 @@ extension PaneStatus {
             status.source = .terminalProtocol
             switch reported.state {
             case .idle:
-                // An agent that never reports done goes back to idle when a turn ends. Keep that
-                // as done until the agent starts another turn, as a title does.
-                status.phase = !adapter.reportsDone && endedTurn ? .done : .idle
+                // An agent that does not always report done goes back to idle when a turn ends.
+                // Its adapter says when that idle ends a turn; keep it as done until the agent
+                // starts another turn, as a title does.
+                status.phase =
+                    endedTurn && previous.map(adapter.idleEndsTurn(after:)) == true
+                    ? .done : .idle
             case .working: status.phase = .working
             case .done: status.phase = .done
             case .error: status.phase = .error

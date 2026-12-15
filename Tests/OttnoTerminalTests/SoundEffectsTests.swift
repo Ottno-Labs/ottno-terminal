@@ -56,6 +56,65 @@ private func agentStatus(
     #expect(SoundCue.transition(from: exited, to: exited) == nil)
 }
 
+/// Grok Build 2.0.21 reports `done` only while its pane is out of focus. These are the records
+/// it sent, in order, for each kind of turn, starting from a shell in the pane.
+@Test func grokChimesAtTheEndOfATurnWhetherOrNotItsPaneHasFocus() {
+    typealias Report = (ReportedProgramStatus.State, ReportedProgramStatus.Kind?, String?)
+    func play(_ reports: [Report]) -> (cues: [SoundCue], last: PaneStatus) {
+        var status = PaneStatus.resolve(
+            PaneSignals(foregroundExecutable: "-zsh", foregroundPID: 4100), previous: nil,
+            now: sampleTime)
+        var cues: [SoundCue] = []
+        for (state, reason, message) in reports {
+            let next = PaneStatus.resolve(
+                PaneSignals(
+                    foregroundExecutable: "agent-host-2.0.21-macos-aarch64", foregroundPID: 4242,
+                    foregroundArguments: ["grok"], terminalTitle: "grok",
+                    reportedStatus: ReportedProgramStatus(
+                        app: "grok", state: state, kind: reason, message: message)),
+                previous: status, now: sampleTime)
+            if let cue = SoundCue.transition(from: status, to: next) { cues.append(cue) }
+            status = next
+        }
+        return (cues, status)
+    }
+    let turn: [Report] = [
+        (.idle, nil, nil), (.working, nil, "Waiting for response…"), (.working, nil, "Thinking"),
+        (.working, nil, "Responding"),
+    ]
+
+    // Out of focus, Grok reports done.
+    let unfocused = play(turn + [(.done, nil, "Turn complete in 11s."), (.idle, nil, nil)])
+    #expect(unfocused.cues == [.agentReady, .workStarted, .workDone])
+    #expect(unfocused.last.label == "Done")
+
+    // In focus, it reports idle straight after working; that is the end of the turn too, and
+    // the next report of idle keeps it done.
+    let focused = play(turn + [(.idle, nil, nil), (.idle, nil, nil)])
+    #expect(focused.cues == [.agentReady, .workStarted, .workDone])
+    #expect(focused.last.label == "Done")
+    #expect(focused.last.attentionLevel == .review)
+
+    // A turn the operator stops, and a `!` shell command, end without a chime.
+    let cancelled = play([
+        (.idle, nil, nil), (.working, nil, "Thinking"), (.working, nil, "Cancelling"),
+        (.idle, nil, nil),
+    ])
+    #expect(cancelled.cues == [.agentReady, .workStarted])
+    #expect(cancelled.last.label == "Ready")
+    let command = play([
+        (.idle, nil, nil), (.working, nil, "Working"), (.working, nil, "sleep 2…"),
+        (.working, nil, "Working"), (.idle, nil, nil),
+    ])
+    #expect(command.cues == [.agentReady, .workStarted])
+    #expect(command.last.label == "Ready")
+
+    // Trusting a new folder is a request, not a turn.
+    let trust = play([(.blocked, .permission, "Trust this folder?"), (.idle, nil, nil)])
+    #expect(trust.cues == [.needsPermission])
+    #expect(trust.last.label == "Ready")
+}
+
 @MainActor
 @Test func everyMasteredNotificationSoundExistsInResourcesAndLoadsCleanly() throws {
     let player = SystemSoundPlayer()

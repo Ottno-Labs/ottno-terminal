@@ -15,7 +15,7 @@ so every card uses the same states, the same five mode levels, and the same shor
 | Recognized as | `copilot` | `claude`, or `app=claude-code` | `codex` | `agy` or `antigravity` | `kiro-cli`, or `kiro-cli-chat` and its `bun`/`node` runtime processes | `opencode`, or `opencode.exe` from npm | `grok`, or `agent-host-<version>-…`, the file the Homebrew cask links it to |
 | State comes from | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report, then its rollout file | OSC 7501 report | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report |
 | Says why it is waiting | Yes | As reported | Yes | As reported | As reported | Yes | As reported |
-| Done | Reported | Reported | Reported | Reported | Reported | When a turn ends, since it reports Ready instead | Reported |
+| Done | Reported | Reported | Reported | Reported | Reported | When a turn ends, since it reports Ready instead | Reported while its pane is out of focus; in focus, when a turn ends, since it reports Ready instead |
 | Mode from launch flags | Yes | Yes | When both the approval and sandbox flags are given | Yes, except Default | Only `chat -a` and `--cloud` | Only `--auto` and its aliases | Yes, except Accept Edits and Don't Ask |
 | Mode after a change, and the configured default | Yes | From its transcript after each turn | Plan as soon as it is chosen, approvals and sandbox after each turn, and the default from `config.toml` | Not recorded in a file it can read | Plan and Spec agent modes; no default | Auto Accept from `cli.json`, within about 30 seconds; not Plan | Not recorded in a file it can read |
 | Intent (first prompt) | Yes | Yes | Yes | Yes | Yes | No | Yes |
@@ -36,7 +36,11 @@ decision 0008 lists what has. Before a workspace is trusted or signed in, Kiro C
 active session and its card stays at Ready. OpenCode's working, permission, and end-of-turn
 states were watched in a live pane ([decision 0012](decisions/0012-opencode.md)), and so were
 Grok Build's, including its request to trust a new folder, which shows as Needs permission
-([decision 0013](decisions/0013-grok-build.md)).
+([decision 0013](decisions/0013-grok-build.md)). Grok Build reports `done` only while the
+terminal tells it, through focus reports, that its pane is out of focus. When a turn ends in the
+pane the operator is using, it reports Ready straight after Working, and the card shows Done and
+plays the Work done sound as it does for the other agents. A turn stopped with Ctrl+C and a `!`
+shell command end in Ready without a sound.
 
 ## Mode levels
 
@@ -106,7 +110,9 @@ claimed next to a subcommand (such as `agent` or `dashboard`), help or version, 
      JavaScript runtime hosts it, and the `app` name it reports;
    - where its state comes from, and the title-to-state mapping if that is the window title;
    - whether its OSC 7501 reports include `done` (`reportsDone`); one that reports only `idle`
-     when a turn ends has that shown as Done until its next turn;
+     when a turn ends has that shown as Done until its next turn. One that reports `done` only
+     some of the time says, in `idleEndsTurn(after:)`, which earlier states and messages make
+     an `idle` the end of a turn;
    - its modes, each mapped to a shared level, and how its launch flags select one;
    - title rules: what part of the title is activity, whether the first title is the prompt,
      and whether the title names the session (`sessionName(fromTitle:)`);
