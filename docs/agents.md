@@ -1,25 +1,26 @@
 # Agent support
 
-The navigator recognizes seven agent CLIs. Each one plugs in through the same adapter contract,
+The navigator recognizes eight agent CLIs. Each one plugs in through the same adapter contract,
 so every card uses the same states, the same five mode levels, and the same shortcuts.
 [Decision 0008](decisions/0008-agent-adapters.md) records why and what was verified,
 [decision 0009](decisions/0009-agent-session-readers.md) covers the session readers,
 [decision 0010](decisions/0010-agent-icons.md) covers the agents' icons,
-[decision 0012](decisions/0012-opencode.md) covers OpenCode, and
-[decision 0013](decisions/0013-grok-build.md) covers Grok Build.
+[decision 0012](decisions/0012-opencode.md) covers OpenCode,
+[decision 0013](decisions/0013-grok-build.md) covers Grok Build, and
+[decision 0014](decisions/0014-muse-code.md) covers Muse Code.
 
 ## What each agent shows
 
-| | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI | OpenCode | Grok Build |
-| :- | :- | :- | :- | :- | :- | :- | :- |
-| Recognized as | `copilot` | `claude`, or `app=claude-code` | `codex` | `agy` or `antigravity` | `kiro-cli`, or `kiro-cli-chat` and its `bun`/`node` runtime processes | `opencode`, or `opencode.exe` from npm | `grok`, or `agent-host-<version>-…`, the file the Homebrew cask links it to |
-| State comes from | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report, then its rollout file | OSC 7501 report | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report |
-| Says why it is waiting | Yes | As reported | Yes | As reported | As reported | Yes | As reported |
-| Done | Reported | Reported | Reported | Reported | Reported | When a turn ends, since it reports Ready instead | Reported while its pane is out of focus; in focus, when a turn ends, since it reports Ready instead |
-| Mode from launch flags | Yes | Yes | When both the approval and sandbox flags are given | Yes, except Default | Only `chat -a` and `--cloud` | Only `--auto` and its aliases | Yes, except Accept Edits and Don't Ask |
-| Mode after a change, and the configured default | Yes | From its transcript after each turn | Plan as soon as it is chosen, approvals and sandbox after each turn, and the default from `config.toml` | Not recorded in a file it can read | Plan and Spec agent modes; no default | Auto Accept from `cli.json`, within about 30 seconds; not Plan | Not recorded in a file it can read |
-| Intent (first prompt) | Yes | Yes | Yes | Yes | Yes | No | Yes |
-| Session name | Yes | Not yet | Not yet | Not yet | When the operator set the title | From the window title | Not yet |
+| | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI | OpenCode | Grok Build | Muse Code |
+| :- | :- | :- | :- | :- | :- | :- | :- | :- |
+| Recognized as | `copilot` | `claude`, or `app=claude-code` | `codex` | `agy` or `antigravity` | `kiro-cli`, or `kiro-cli-chat` and its `bun`/`node` runtime processes | `opencode`, or `opencode.exe` from npm | `grok`, or `agent-host-<version>-…`, the file the Homebrew cask links it to | `muse-bin-<version>`, the file its launcher script runs, or `muse` |
+| State comes from | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report, then its rollout file | OSC 7501 report | OSC 7501 report, then its session file | OSC 7501 report | OSC 7501 report | OSC 7501 report |
+| Says why it is waiting | Yes | As reported | Yes | As reported | As reported | Yes | As reported | As reported |
+| Done | Reported | Reported | Reported | Reported | Reported | When a turn ends, since it reports Ready instead | Reported while its pane is out of focus; in focus, when a turn ends, since it reports Ready instead | Reported |
+| Mode from launch flags | Yes | Yes | When both the approval and sandbox flags are given | Yes, except Default | Only `chat -a` and `--cloud` | Only `--auto` and its aliases | Yes, except Accept Edits and Don't Ask | Yes, except Launch overrides |
+| Mode after a change, and the configured default | Yes | From its transcript after each turn | Plan as soon as it is chosen, approvals and sandbox after each turn, and the default from `config.toml` | Not recorded in a file it can read | Plan and Spec agent modes; no default | Auto Accept from `cli.json`, within about 30 seconds; not Plan | Not recorded in a file it can read | From its session log as soon as it changes, and the starting profile the same way |
+| Intent (first prompt) | Yes | Yes | Yes | Yes | Yes | No | Yes | Yes |
+| Session name | Yes | Not yet | Not yet | Not yet | When the operator set the title | From the window title | Not yet | When the operator renamed it |
 
 "Not yet" means the navigator does not read that detail yet. Session files are read for every
 agent except OpenCode, only for the session the pane's own process owns. OpenCode keeps its
@@ -27,8 +28,9 @@ sessions in a SQLite database that is never opened, so its card has no first pro
 reads only its permission setting. The Claude Code, Codex, Antigravity CLI, and Kiro CLI readers
 were run against a test Mac's own files but have not been checked against live sessions yet
 ([decision 0009](decisions/0009-agent-session-readers.md)). The Grok Build reader was run
-against a live session ([decision 0013](decisions/0013-grok-build.md)). The operator's own pane
-name and intent note work for every agent.
+against a live session ([decision 0013](decisions/0013-grok-build.md)), and so was the Muse Code
+reader ([decision 0014](decisions/0014-muse-code.md)). The operator's own pane name and intent
+note work for every agent.
 
 The state rows for Claude Code, Codex, Antigravity CLI, and Kiro CLI follow the OSC 7501
 protocol and vendor code or notes. Not every state has been watched in a live turn yet;
@@ -41,6 +43,13 @@ terminal tells it, through focus reports, that its pane is out of focus. When a 
 pane the operator is using, it reports Ready straight after Working, and the card shows Done and
 plays the Work done sound as it does for the other agents. A turn stopped with Ctrl+C and a `!`
 shell command end in Ready without a sound.
+
+Muse Code's ready, working, question, sign-in, error, and end-of-turn states were watched in a
+live pane ([decision 0014](decisions/0014-muse-code.md)); its permission request was not, because
+the account's usage limit stopped the turns that would have asked. Muse reports `done` when a
+turn ends whether or not its pane has focus, and also when a `!` shell command ends. A turn
+stopped with Esc ends in Ready. Its request to trust a new folder comes before the interface
+starts and reports nothing, so the card shows Muse at Ready until the folder is trusted.
 
 ## Mode levels
 
@@ -59,13 +68,13 @@ the mode's words, the badge shows only the agent's icon, the mode's symbol, and 
 name. The header and the card get this from the shared status, so a new adapter's modes appear
 there without view changes.
 
-| Level | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI | OpenCode | Grok Build |
-| :- | :- | :- | :- | :- | :- | :- | :- |
-| Ask first | Interactive | Manual | On request, read-only | Default | Default | | Ask (`--permission-mode default`) |
-| Plan | Plan | Plan | Plan | Plan | Plan, Spec | | Plan |
-| Auto-edit | | Accept Edits | On request, workspace-write | Accept Edits | | | |
-| Autonomous | Autopilot | Auto, Don't Ask | Never ask (read-only or workspace-write), Approve for me | Auto | Cloud sandbox (`--cloud`) | | Auto-review (`--permission-mode auto`) |
-| Unrestricted | All permissions (`--allow-all`, `--yolo`) | Bypass Permissions | Never ask with full access, Bypass approvals and sandbox | Always Proceed | Trust all tools (`-a`) | Auto Accept (`--auto`) | Always-approve (`--always-approve`, `--yolo`, `--permission-mode bypassPermissions`) |
+| Level | Copilot CLI | Claude Code | Codex | Antigravity CLI | Kiro CLI | OpenCode | Grok Build | Muse Code |
+| :- | :- | :- | :- | :- | :- | :- | :- | :- |
+| Ask first | Interactive | Manual | On request, read-only | Default | Default | | Ask (`--permission-mode default`) | Read only, Ask me |
+| Plan | Plan | Plan | Plan | Plan | Plan, Spec | | Plan | |
+| Auto-edit | | Accept Edits | On request, workspace-write | Accept Edits | | | | |
+| Autonomous | Autopilot | Auto, Don't Ask | Never ask (read-only or workspace-write), Approve for me | Auto | Cloud sandbox (`--cloud`) | | Auto-review (`--permission-mode auto`) | Auto-review |
+| Unrestricted | All permissions (`--allow-all`, `--yolo`) | Bypass Permissions | Never ask with full access, Bypass approvals and sandbox | Always Proceed | Trust all tools (`-a`) | Auto Accept (`--auto`) | Always-approve (`--always-approve`, `--yolo`, `--permission-mode bypassPermissions`) | YOLO (`--yolo`, `--permission-profile :unrestricted`) |
 
 A command line that does not settle the mode, or gives conflicting flags, claims no mode. Unless
 a session file supplies one, the header and card then show only the agent's name. A mode a
@@ -100,6 +109,18 @@ claimed next to a subcommand (such as `agent` or `dashboard`), help or version, 
 `-c`/`--continue`, or `--fork-session` (a resumed session keeps its saved mode),
 `--always-approve` beside a different `--permission-mode`, or Plan beside `--no-plan`.
 
+Muse Code's mode is its permission profile. At launch, `--permission-profile` with `:read-only`,
+`:ask-me`, `:auto-review`, or `:unrestricted` (spelled exactly so) selects one, and `--yolo`
+selects Unrestricted, which Muse's footer calls YOLO. Read only reads files only and refuses
+writes, so it is Ask first like Ask me. Without a flag, Muse starts in the profile its settings
+or an administrator's policy choose (Auto-review unless one says otherwise). Its session log
+records the profile in force as soon as the session opens and again after each change in
+`/permissions`, and that record outranks the launch flag. Launch overrides (`--approval-mode`,
+`--approval-judge`, or `--disable-approval`, which the footer shows as Launch overrides) and
+profiles an administrator defines claim nothing. Nothing is claimed next to a subcommand (such
+as `resume` or `exec`), help or version, two profiles, or a profile beside `--yolo`; Muse refuses
+the last two. Shift+Tab does not change the profile.
+
 ## Adding an agent
 
 1. Add a case to `AgentKind` in `Sources/PaneNavigator/AgentStatus.swift` and return its adapter.
@@ -118,9 +139,9 @@ claimed next to a subcommand (such as `agent` or `dashboard`), help or version, 
      and whether the title names the session (`sessionName(fromTitle:)`);
    - a session reader, if it has local session files, and how it ties the pane's process to
      exactly one session: a file named after the process ID (Copilot CLI, Claude Code), the one
-     session file the process holds open (Codex, Antigravity CLI), a lease that names the
-     process or one of its descendants (Kiro CLI), or an entry that records the process's ID
-     and start time (Grok Build). Readers that need process facts take a
+     session file the process holds open (Codex, Antigravity CLI, Muse Code), a lease that
+     names the process or one of its descendants (Kiro CLI), or an entry that records the
+     process's ID and start time (Grok Build). Readers that need process facts take a
      `ProcessInspecting`, so tests can pass a stub.
 3. Add the agent's rows to the fixtures at the top of
    `Tests/OttnoTerminalTests/AgentAdapterContractTests.swift`. The shared checks then run
@@ -162,13 +183,16 @@ How each reader ties a pane's process to one session:
 | Kiro CLI | The one `session-leases/<session>.lease` whose `pid`, `parentPid`, or a parent at most three levels above `parentPid` is the pane's process | First prompt, Plan or Spec, turn state, a title the operator set |
 | OpenCode | None: its sessions are in a SQLite database its background service owns | Nothing; `cli.json` supplies only the configured default |
 | Grok Build | The one `active_sessions.json` entry whose `pid` is the pane's process and whose `pid_start` matches its start time | First prompt, from `sessions/<working folder>/prompt_history.jsonl` |
+| Muse Code | The one `sessions/<year>/<month>/<day>/<session>/session.jsonl` the process holds open | First prompt, permission profile after each change, a name the operator gave |
 
-Readers never open SQLite databases (including OpenCode's `opencode.db` and Grok Build's
-session databases), Claude Code's `.key` files, Grok Build's `auth.json`, or anything outside the
-agent's own folder. They keep no value from a Kiro CLI lease other than its two process IDs, and
+Readers never open SQLite databases (including OpenCode's `opencode.db`, Grok Build's
+session databases, and Muse Code's `session-index.db`), Claude Code's `.key` files, Grok Build's
+`auth.json`, Muse Code's registry of running sessions, or anything outside the agent's own
+folder. They keep no value from a Kiro CLI lease other than its two process IDs, and
 none from a Grok Build entry other than its session ID, process ID, and start time; its working
 folder is used only to find the prompt history. `COPILOT_HOME`, `CLAUDE_CONFIG_DIR`,
-`CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`, and `GROK_HOME` move a folder only when
+`CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`, `GROK_HOME`, and `XDG_DATA_HOME` (for
+Muse Code) move a folder only when
 Ottno itself starts with them; one set only in a shell profile reaches the agent but not Ottno.
 
 The navigator model looks a pane's agent up again, at most every 15 seconds, for as long as the

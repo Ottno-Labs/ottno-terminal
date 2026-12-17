@@ -11,6 +11,7 @@ import Testing
     #expect(credits.contains("Kiro is a trademark of Amazon.com, Inc. or its affiliates."))
     #expect(credits.contains("OpenCode is a trademark of Anomaly."))
     #expect(credits.contains("Grok is a trademark of SpaceXSI."))
+    #expect(credits.contains("Muse Code is a trademark of Meta Platforms, Inc."))
     #expect(credits.contains("not affiliated with, sponsored by, or endorsed by these companies"))
     #expect(credits.contains("THIRD_PARTY_NOTICES.md"))
 }

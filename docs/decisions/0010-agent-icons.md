@@ -2,9 +2,10 @@
 
 Date: 2026-12-06
 
-Status: implemented for Copilot CLI, Claude Code, Codex, Antigravity CLI, Kiro CLI, OpenCode, and
-Grok Build ([decision 0012](0012-opencode.md) added OpenCode's and
-[decision 0013](0013-grok-build.md) Grok Build's). The icons are checked by tests and
+Status: implemented for Copilot CLI, Claude Code, Codex, Antigravity CLI, Kiro CLI, OpenCode, Grok
+Build, and Muse Code ([decision 0012](0012-opencode.md) added OpenCode's,
+[decision 0013](0013-grok-build.md) Grok Build's, and [decision 0014](0014-muse-code.md) Muse
+Code's). The icons are checked by tests and
 reference renders; "Still to check by hand" lists the rest.
 
 ## Decision
@@ -36,6 +37,7 @@ Each icon names the CLI product that runs in the pane, not its company:
 - Antigravity CLI and Kiro CLI use their product marks (`antigravity.svg`, `kiro.svg`).
 - OpenCode uses its frame logo (`opencode.svg`), not its wordmark (`opencode-text.svg`).
 - Grok Build uses the Grok mark (`grok.svg`).
+- Muse Code uses the Muse mark (`muse.svg`, titled "Muse (Meta)" upstream), not Meta's logo.
 
 ## Monochrome template images
 

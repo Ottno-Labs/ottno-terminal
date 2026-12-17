@@ -56,8 +56,8 @@ checks on the PR's current head.
 ## Navigator
 
 Use a disposable folder and a real session of each agent (Copilot CLI, Claude Code, Codex,
-Antigravity CLI, Kiro CLI, OpenCode, and Grok Build) in each state; do not record prompts or
-private paths in findings.
+Antigravity CLI, Kiro CLI, OpenCode, Grok Build, and Muse Code) in each state; do not record
+prompts or private paths in findings.
 
 - Open several panes. In some run `copilot`, `copilot --plan`, and `copilot --autopilot`; leave
   others as plain shells. Check each card's agent and mode, state, intent, folder, branch, and
@@ -85,8 +85,8 @@ private paths in findings.
   header chip and ring match, the Dock badge counts it, and answering it clears all three.
 - Let an agent finish while another pane has focus. Check **Ready to review**, then focus the pane
   and confirm it clears only while the window is active.
-- Repeat the three checks above with `claude`, `codex`, `agy`, `kiro-cli`, `opencode`, and
-  `grok`, using the mode flags in [agent support](agents.md). Each pane header and card names its
+- Repeat the three checks above with `claude`, `codex`, `agy`, `kiro-cli`, `opencode`, `grok`, and
+  `muse`, using the mode flags in [agent support](agents.md). Each pane header and card names its
   agent and shows the agent's own mode name, or the shared level for Codex's approval and sandbox
   pairs and Claude Code's Bypass Permissions, with both in the tooltip. A Kiro CLI card stays at
   **Ready** until its workspace is trusted and a signed-in session starts.
@@ -108,6 +108,18 @@ private paths in findings.
   `grok --permission-mode default`, ask for a file edit and a subagent, and check each request
   shows as **Needs permission**. Run two `grok` panes and check that no card shows another pane's
   prompt.
+- With session files on, start `muse` in a folder it does not trust yet: the card should say
+  **Ready** while Muse asks about the folder. Type a prompt: the card should say **Working**,
+  show the prompt as its intent, and say **Done** when the turn ends, in the focused pane and
+  while another pane or app has focus, with the Work done sound each time. Stop a turn with Esc:
+  it should end at **Ready** without the sound. Start `muse --permission-profile :read-only`,
+  `muse --permission-profile :ask-me`, and `muse --yolo`: the header and card should show
+  **Muse · Read only**, **Muse · Ask me**, and **Muse · YOLO**; plain `muse` should show
+  **Muse · Auto-review** once its session log is read. Change the profile in `/permissions`: the
+  header and card should follow within about 20 seconds. Run `/rename` and check the card takes
+  the name. Under `:ask-me`, ask for a change outside the workspace and check the request shows
+  as **Needs permission**; ask Muse to ask you a question and check **Has a question**. Run two
+  `muse` panes and check that no card shows another pane's prompt, mode, or name.
 - With session files on, start each of `claude`, `codex`, `agy`, and `kiro-cli` in its own pane
   and type a first prompt. Within about 20 seconds each card's intent should show that prompt,
   and it should stay after later prompts. For Codex, Antigravity CLI, and Kiro CLI also note

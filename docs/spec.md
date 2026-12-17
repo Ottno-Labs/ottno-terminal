@@ -50,18 +50,20 @@ must gain or lose a row.
   Panes that need an answer are listed first, then finished work to review.
   The Dock badge counts panes that need you across all windows. ⌃⌘S shows or hides the navigator
   and ⇧⌘U jumps to the next pane that needs you.
-- Copilot CLI, Claude Code, Codex, Antigravity CLI, Kiro CLI, OpenCode, and Grok Build are
-  recognized through one adapter contract and share those states and five mode levels: Ask
+- Copilot CLI, Claude Code, Codex, Antigravity CLI, Kiro CLI, OpenCode, Grok Build, and Muse
+  Code are recognized through one adapter contract and share those states and five mode levels: Ask
   first, Plan, Auto-edit, Autonomous, and Unrestricted. Agent state comes from the agent's own
   terminal status report, then its window title, then its session files, then the foreground
   process. [Agent support](agents.md) lists what each agent shows; see decisions
   [0007](decisions/0007-pane-navigator.md), [0008](decisions/0008-agent-adapters.md),
   [0009](decisions/0009-agent-session-readers.md), [0010](decisions/0010-agent-icons.md),
-  [0012](decisions/0012-opencode.md), and [0013](decisions/0013-grok-build.md).
+  [0012](decisions/0012-opencode.md), [0013](decisions/0013-grok-build.md), and
+  [0014](decisions/0014-muse-code.md).
 - Operators can name a pane and write an intent note. Both are saved with the layout. Prompts
   and other terminal-supplied text are shown only in the navigator and are never saved,
   logged, or sent in notifications. Session files are read for Copilot CLI, Claude Code, Codex,
-  Antigravity CLI, Kiro CLI, and Grok Build, only for the session a pane's own process owns, and
+  Antigravity CLI, Kiro CLI, Grok Build, and Muse Code, only for the session a pane's own process
+  owns, and
   OpenCode's permission setting is read from its settings file. All of that can be turned off in
   Settings.
 - A read-only accessibility text area exposes the visible terminal and selected text, including
