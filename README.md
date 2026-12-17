@@ -46,6 +46,7 @@ app, to the SwiftTerm library it uses, or to the built binary.
   | `~/.kiro` | Kiro CLI |
   | `~/.config/opencode/cli.json` | OpenCode, only its permission setting |
   | `~/.grok` | Grok Build, only its list of running sessions and its prompt history |
+  | `~/.local/share/muse` | Muse Code, only the session log its process has open |
 
   OpenCode keeps its sessions in a database the app never opens, so its cards show no first
   prompt. The first prompt you gave any other agent appears on the pane's card, so anyone who
@@ -76,8 +77,8 @@ output are not restored.
 
 The navigator on the left lists every pane with its name, intent, the agent running in it and its
 mode (for example **Copilot · Plan**), and whether the agent is working, done, or needs you. Agent
-pane headers show the agent's icon and mode as well. It recognizes Copilot CLI, Claude Code,
-Codex, Antigravity CLI, Kiro CLI, OpenCode, and Grok Build. By default it appears when an agent
+pane headers show the agent's icon and mode as well. It recognizes Copilot CLI, Claude Code, Codex,
+Antigravity CLI, Kiro CLI, OpenCode, Grok Build, and Muse Code. By default it appears when an agent
 is present. Use ⌃⌘S to keep it shown or hidden, or View > Show Navigator Automatically to restore
 that behavior. Jump to the next waiting pane with ⇧⌘U.
 
@@ -133,10 +134,10 @@ Third-party code and artwork are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_
 
 ## Trademarks
 
-Ottno and the Ottno logo are trademarks of OttnoAI Inc.; [TRADEMARKS.md](TRADEMARKS.md) explains
-how forks can use them. GitHub Copilot is a trademark of GitHub, Inc. Claude and Claude Code are
+Ottno and the Ottno logo are trademarks of OttnoAI Inc.; [TRADEMARKS.md](TRADEMARKS.md) explains how
+forks can use them. GitHub Copilot is a trademark of GitHub, Inc. Claude and Claude Code are
 trademarks of Anthropic, PBC. Codex is a trademark of OpenAI. Antigravity is a trademark of Google
-LLC. Kiro is a trademark of Amazon.com, Inc. or its affiliates. OpenCode is a trademark of
-Anomaly. Grok is a trademark of SpaceXSI. Ottno Terminal uses these names and icons only to
-identify which agent runs in a pane. Ottno Terminal and OttnoAI are not affiliated with,
-sponsored by, or endorsed by these companies.
+LLC. Kiro is a trademark of Amazon.com, Inc. or its affiliates. OpenCode is a trademark of Anomaly.
+Grok is a trademark of SpaceXSI. Muse Code is a trademark of Meta Platforms, Inc. Ottno Terminal
+uses these names and icons only to identify which agent runs in a pane. Ottno Terminal and OttnoAI
+are not affiliated with, sponsored by, or endorsed by these companies.

@@ -246,6 +246,74 @@ private func copilotSignals(
     #expect(yolo.agentDetail == "Grok unrestricted mode (Always-approve)")
 }
 
+@Test func museReadsItsReportsVersionedExecutableAndLaunchMode() {
+    // The launcher script runs one file named for its version; the pane sees that name.
+    #expect(AgentKind(executable: "muse-bin-1.5.0-R11039.1") == .muse)
+    #expect(AgentKind(executable: "muse") == .muse)
+    #expect(AgentKind(reportedApp: "muse") == .muse)
+    #expect(AgentKind.mayLaunch(executable: "muse-bin-1.5.0-R11039.1"))
+    #expect(AgentKind(executable: "muse-bin") == nil)
+
+    // The records and titles Muse Code 1.5.0 sent, in order. It reports no message, and its
+    // title is the working folder's name, with a spinner while it works.
+    let executable = "muse-bin-1.5.0-R11039.1"
+    func resolve(
+        _ state: ReportedProgramStatus.State, _ reason: ReportedProgramStatus.Kind? = nil,
+        title: String, after previous: PaneStatus?,
+        arguments: [String] = ["/Users/me/.local/bin/muse-bin-1.5.0-R11039.1"]
+    ) -> PaneStatus {
+        PaneStatus.resolve(
+            PaneSignals(
+                foregroundExecutable: executable, foregroundPID: 4242,
+                foregroundArguments: arguments, terminalTitle: title,
+                reportedStatus: ReportedProgramStatus(app: "muse", state: state, kind: reason)),
+            previous: previous, now: now)
+    }
+    let arguments = ["/Users/me/.local/bin/muse-bin-1.5.0-R11039.1", "--yolo"]
+    let signIn = resolve(.blocked, .auth, title: "app", after: nil, arguments: arguments)
+    #expect(signIn.kind == .agent(.muse))
+    #expect(signIn.label == "Needs sign-in")
+    #expect(signIn.mode == MuseAdapter.yolo)
+    #expect(signIn.agentLabel == "Muse · YOLO")
+    #expect(signIn.agentDetail == "Muse unrestricted mode (YOLO)")
+
+    let started = resolve(.idle, title: "app", after: nil, arguments: arguments)
+    #expect(started.label == "Ready")
+    let working = resolve(.working, title: "⠋ app", after: started, arguments: arguments)
+    #expect(working.label == "Working")
+    #expect(working.activity == nil)
+    #expect(working.sessionName == nil)
+    let asking = resolve(.blocked, .question, title: "⠙ app", after: working, arguments: arguments)
+    #expect(asking.label == "Has a question")
+    #expect(asking.attentionLevel == .urgent)
+    // A turn ends with done whether or not the pane has focus.
+    let finished = resolve(.done, title: "app", after: working, arguments: arguments)
+    #expect(finished.label == "Done")
+    #expect(finished.attentionLevel == .review)
+    // A turn stopped with Esc reports idle.
+    #expect(resolve(.idle, title: "app", after: working, arguments: arguments).label == "Ready")
+    // The usage limit stops a turn with an error.
+    #expect(resolve(.error, title: "app", after: working, arguments: arguments).label == "Error")
+
+    let profile = resolve(
+        .idle, title: "app", after: nil,
+        arguments: ["/Users/me/.local/bin/muse", "--permission-profile", ":read-only"])
+    #expect(profile.agentLabel == "Muse · Read only")
+    #expect(profile.agentDetail == "Muse ask first mode (Read only)")
+    let plain = resolve(.idle, title: "app", after: nil)
+    #expect(plain.mode == nil)
+    #expect(plain.agentLabel == "Muse")
+    // The session log records the profile in force, which outranks the launch flags.
+    var recorded = PaneSignals(
+        foregroundExecutable: executable, foregroundPID: 4242, foregroundArguments: arguments,
+        terminalTitle: "app", reportedStatus: ReportedProgramStatus(app: "muse", state: .idle))
+    recorded.session = AgentSessionDetails(
+        sessionID: "s", name: "release-prep", mode: MuseAdapter.autoReview)
+    let fromLog = PaneStatus.resolve(recorded, previous: nil, now: now)
+    #expect(fromLog.agentLabel == "Muse · Auto-review")
+    #expect(fromLog.sessionName == "release-prep")
+}
+
 @Test func grokTitlesGiveActivityOnlyWhileTheSpinnerShows() {
     let adapter = GrokAdapter()
     let cases: [(String, String?)] = [

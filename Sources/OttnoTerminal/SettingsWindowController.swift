@@ -962,6 +962,7 @@ private struct NavigatorSettingsPane: View {
         (.kiro, "~/.kiro", "OSC 7501 · session lease, prompt, Plan/Spec & turn state"),
         (.opencode, "~/.config/opencode/cli.json", "OSC 7501 · window title & Auto Accept"),
         (.grok, "~/.grok", "OSC 7501 · active session & first prompt"),
+        (.muse, "~/.local/share/muse", "OSC 7501 · open session log, prompt, profile & name"),
     ]
 
     var body: some View {

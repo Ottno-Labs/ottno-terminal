@@ -7,9 +7,10 @@ enum AboutCredits {
         "GitHub Copilot is a trademark of GitHub, Inc. Claude and Claude Code are trademarks of "
         + "Anthropic, PBC. Codex is a trademark of OpenAI. Antigravity is a trademark of Google LLC. "
         + "Kiro is a trademark of Amazon.com, Inc. or its affiliates. OpenCode is a trademark of "
-        + "Anomaly. Grok is a trademark of SpaceXSI. Ottno Terminal uses these names and icons "
-        + "only to identify which agent runs in a pane. Ottno Terminal and OttnoAI are not "
-        + "affiliated with, sponsored by, or endorsed by these companies."
+        + "Anomaly. Grok is a trademark of SpaceXSI. Muse Code is a trademark of Meta Platforms, "
+        + "Inc. Ottno Terminal uses these names and icons only to identify which agent runs in a "
+        + "pane. Ottno Terminal and OttnoAI are not affiliated with, sponsored by, or endorsed by "
+        + "these companies."
     static let notices =
         "The license, trademark policy, and third-party notices are inside the app, in "
         + "Contents/Resources: LICENSE, NOTICE, TRADEMARKS.md, THIRD_PARTY_NOTICES.md, and "
