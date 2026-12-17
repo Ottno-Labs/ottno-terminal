@@ -92,6 +92,19 @@ private let probes: [AgentKind: (filled: [CGPoint], empty: [CGPoint])] = [
             .init(x: 23, y: 12), .init(x: 2, y: 18), .init(x: 12, y: 23), .init(x: 18.5, y: 2),
         ]
     ),
+    .muse: (
+        // The left hook, the three peaks, two downstrokes, and the tail.
+        filled: [
+            .init(x: 2, y: 10.5), .init(x: 5.5, y: 5.5), .init(x: 12, y: 6),
+            .init(x: 18, y: 8.5), .init(x: 6, y: 16), .init(x: 15, y: 12),
+            .init(x: 21.5, y: 14.5),
+        ],
+        // Between the peaks, above the tail, under the hook, in the last valley, and outside.
+        empty: [
+            .init(x: 9, y: 6), .init(x: 15, y: 8), .init(x: 20, y: 6), .init(x: 1.5, y: 16),
+            .init(x: 14.5, y: 18), .init(x: 12, y: 22), .init(x: 1, y: 1), .init(x: 23, y: 23),
+        ]
+    ),
 ]
 
 /// Draws the icon at 2 pixels per point and returns each pixel's opacity, row by row from the

@@ -1194,6 +1194,7 @@ private let kiroProcesses = StubInspector(parents: [300: 200, 200: 100, 100: 50,
     #expect(AntigravityAdapter().makeSessionReader() is AntigravitySessionReader)
     #expect(KiroAdapter().makeSessionReader() is KiroSessionReader)
     #expect(GrokAdapter().makeSessionReader() is GrokSessionReader)
+    #expect(MuseAdapter().makeSessionReader() is MuseSessionReader)
     // Antigravity CLI's and Grok Build's files record only the first prompt; the others follow
     // later changes.
     for kind in AgentKind.allCases {
@@ -1411,6 +1412,320 @@ private func writeGrokHistory(
         GrokSessionReader.defaultRoot(environment: ["GROK_HOME": "relative"]).lastPathComponent
             == ".grok")
     #expect(GrokSessionReader.defaultRoot(environment: [:]).lastPathComponent == ".grok")
+}
+
+// MARK: Muse Code
+
+// The Muse Code fixtures follow the record types and key names Muse Code 1.5.0 writes; every
+// value is synthetic.
+
+private let museSession = "01a28210-0000-7000-8000-00000000a001"
+
+private func museLog(root: URL, session: String = museSession, day: String = "16") -> URL {
+    root.appendingPathComponent("sessions/2026/12/\(day)/\(session)/session.jsonl")
+}
+
+private func museRecord(
+    _ type: String, _ payload: [String: Any], session: String = museSession
+) -> [String: Any] {
+    [
+        "schema_version": 1, "id": UUID().uuidString.lowercased(),
+        "stream": ["kind": "session", "id": session], "sequence": 1,
+        "recorded_at": 1_797_478_436_567_600, "record_type": "event", "durability": "durable",
+        "causation_id": NSNull(), "payload_type": type, "payload_schema_version": 1,
+        "payload": payload,
+    ]
+}
+
+/// A profile change as Muse writes it: a transaction frame whose children are records written
+/// as JSON text. `id` nil is a profile made of launch overrides.
+private func museProfile(
+    _ id: String?, cause: String = "launch_cli", session: String = museSession
+) throws -> String {
+    let source: [String: Any] =
+        id.map { ["kind": "built_in", "id": $0, "display_name": $0] }
+        ?? ["kind": "launch_overrides", "id": NSNull(), "display_name": "Launch overrides"]
+    let children = [
+        museRecord(
+            "runtime.session.permission_format_declared", ["format": "profile_v1"],
+            session: session),
+        museRecord(
+            "runtime.session.permission_profile_committed",
+            [
+                "cause": cause, "source": source, "permission_epoch": 1,
+                "resolved_snapshot": ["approval": "on_request", "reviewer": "auto_review"],
+            ], session: session),
+    ]
+    return try row([
+        "retained_frame": "session_permission_transaction", "frame_schema_version": 1,
+        "outer_log_ordinal": 1, "transaction_id": "t",
+        "children": try children.enumerated().map { index, child in
+            ["child_index": index, "record_json": try row(child)]
+        },
+        "content_sha256": "sha256:0",
+    ])
+}
+
+private func museRun(
+    _ event: [String: Any], run: String = "run-1", session: String = museSession
+) throws -> String {
+    try row(
+        museRecord(
+            "runtime.session", ["kind": "run", "run_id": run, "event": event], session: session))
+}
+
+private func musePrompt(
+    _ prompt: String, run: String = "run-1", session: String = museSession
+) throws -> String {
+    try museRun(["kind": "started", "prompt": prompt], run: run, session: session)
+}
+
+private func museName(_ name: String, source: String) throws -> String {
+    try row(
+        museRecord(
+            "session.name.changed",
+            [
+                "new_name": name, "previous_name": NSNull(), "session_id": museSession,
+                "source": source,
+            ]))
+}
+
+/// Rows a session starts with: the launch profile, its process facts, and the name Muse picks.
+private func museStartRows(profile: String? = ":auto-review") throws -> [String] {
+    [
+        try museProfile(profile, cause: "new_session_default"),
+        try row(
+            museRecord(
+                "runtime.session.route_facts",
+                ["kind": "route_facts", "record": ["cwd": "/tmp/fixture", "pid": 4242]])),
+        try museName("red-canes", source: "automatic"),
+    ]
+}
+
+private func museReader(root: URL, log: URL) -> MuseSessionReader {
+    MuseSessionReader(
+        root: root, inspector: StubInspector(openFiles: [4242: ["/dev/ttys004", openPath(log)]]))
+}
+
+@Test func museReaderTiesAPaneToTheOneSessionLogItHoldsOpen() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let outside = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: outside) }
+    let log = museLog(root: root)
+    let second = museLog(root: root, session: "01a28210-0000-7000-8000-00000000a002")
+    let foreign = museLog(root: outside)
+    let registry = root.appendingPathComponent("runtime/muse/sessions/\(museSession).json")
+    let lock = log.deletingLastPathComponent().appendingPathComponent(".session.lock")
+    let shallow = root.appendingPathComponent("sessions/2026/12/session.jsonl")
+    let undated = root.appendingPathComponent("sessions/2026/12/xx/\(museSession)/session.jsonl")
+    let unsafe = root.appendingPathComponent("sessions/2026/12/16/a.b/session.jsonl")
+    for file in [log, second, foreign, registry, lock, shallow, undated, unsafe] {
+        try writeLines(try museStartRows(), to: file)
+    }
+    func location(_ paths: [String]?) -> URL? {
+        let inspector = StubInspector(openFiles: paths.map { [4242: $0] } ?? [:])
+        return MuseSessionReader(root: root, inspector: inspector).sessionLocation(forPID: 4242)
+    }
+
+    #expect(
+        location([openPath(registry), openPath(log), openPath(lock), "/dev/null"])?.path
+            == openPath(log))
+    #expect(location([openPath(log), openPath(log)])?.path == openPath(log))
+    #expect(location(nil) == nil)
+    #expect(location([]) == nil)
+    // The registry of running sessions can outlive its process, so it never ties a pane.
+    #expect(location([openPath(registry), openPath(lock)]) == nil)
+    #expect(location([openPath(log), openPath(second)]) == nil)
+    #expect(location([openPath(foreign)]) == nil)
+    #expect(location([openPath(shallow)]) == nil)
+    #expect(location([openPath(undated)]) == nil)
+    #expect(location([openPath(unsafe)]) == nil)
+    let reader = museReader(root: root, log: log)
+    #expect(reader.sessionLocation(forPID: 999) == nil)
+    #expect(reader.sessionLocation(forPID: 0) == nil)
+
+    // A linked log, or a log reached through a linked folder, is not read.
+    let linked = museLog(root: root, session: "01a28210-0000-7000-8000-00000000a003")
+    try FileManager.default.createDirectory(
+        at: linked.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: foreign)
+    #expect(location([openPath(linked)]) == nil)
+    let linkedSession = root.appendingPathComponent(
+        "sessions/2026/12/16/01a28210-0000-7000-8000-00000000a004")
+    try FileManager.default.createSymbolicLink(
+        at: linkedSession, withDestinationURL: foreign.deletingLastPathComponent())
+    #expect(location([openPath(linkedSession) + "/session.jsonl"]) == nil)
+    #expect(reader.details(at: foreign) == nil)
+    #expect(reader.details(at: registry) == nil)
+}
+
+@Test func museReaderTakesTheFirstPromptOfARunItKept() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let log = museLog(root: root)
+    var rows = try museStartRows()
+    rows += [
+        try musePrompt("Another session's prompt", session: "01a28210-0000-7000-8000-0000000b"),
+        // Stopped before any output, so Muse put the prompt back in the composer.
+        try musePrompt("Too soon", run: "run-1"),
+        try museRun(["kind": "run_retracted", "reason": "no_output_interrupt_restore"]),
+        try row(
+            museRecord(
+                "user_shell.command",
+                ["kind": "user_shell_command", "record": ["command_text": "ls -la"]])),
+        try row(
+            museRecord(
+                "command.invoked", ["kind": "command_invoked", "record": ["command": "/name"]])),
+        try musePrompt("  /review", run: "run-2"),
+        try museRun(["kind": "started", "task_id": "task-1"], run: "run-3"),
+        "{not json", "",
+        try musePrompt("Fix the\u{202E} login\n\ntest", run: "run-3"),
+        try musePrompt("A later prompt", run: "run-4"),
+    ]
+    try writeLines(rows, to: log)
+    let reader = museReader(root: root, log: log)
+    let location = try #require(reader.sessionLocation(forPID: 4242))
+    let details = try #require(reader.details(at: location))
+    #expect(details.sessionID == museSession)
+    #expect(details.initialPrompt == "Fix the login test")
+    #expect(details.isTurnActive == nil)
+    #expect(reader.defaultMode() == nil)
+    #expect(reader.followsChanges)
+
+    // A session with no prompt yet has details without one.
+    try writeLines(try museStartRows(), to: log)
+    let fresh = try #require(reader.details(at: location))
+    #expect(fresh.initialPrompt == nil)
+    #expect(fresh.mode == MuseAdapter.autoReview)
+}
+
+@Test func museReaderFollowsTheLatestProfileAndANameTheOperatorGave() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let log = museLog(root: root)
+    var rows = try museStartRows() + [try musePrompt("Fix the login test")]
+    try writeLines(rows, to: log)
+    let reader = museReader(root: root, log: log)
+    func details() throws -> AgentSessionDetails { try #require(reader.details(at: log)) }
+
+    // Muse names every session itself; that name is not shown.
+    #expect(try details().mode == MuseAdapter.autoReview)
+    #expect(try details().recordsNoMode == false)
+    #expect(try details().name == nil)
+
+    for (id, mode) in [
+        (":unrestricted", MuseAdapter.yolo), (":read-only", MuseAdapter.readOnly),
+        (":ask-me", MuseAdapter.askMe),
+    ] {
+        rows.append(try museProfile(id, cause: "live_picker"))
+        try writeLines(rows, to: log)
+        #expect(try details().mode == mode)
+    }
+
+    // `/rename` records the operator as the source.
+    rows.append(try museName("release\u{202E} prep", source: "user"))
+    try writeLines(rows, to: log)
+    #expect(try details().name == "release prep")
+    #expect(try details().mode == MuseAdapter.askMe)
+
+    // A profile of launch overrides, or one an administrator defines, claims no mode.
+    rows.append(try museProfile(nil, cause: "launch_overrides"))
+    try writeLines(rows, to: log)
+    #expect(try details().mode == nil)
+    #expect(try details().recordsNoMode)
+    rows.append(try museProfile(":team-policy"))
+    try writeLines(rows, to: log)
+    #expect(try details().recordsNoMode)
+
+    // Another stream's records, and frames without the session's own records, are ignored.
+    rows.append(try museProfile(":unrestricted", session: "01a28210-0000-7000-8000-0000000b"))
+    rows.append(
+        try row([
+            "retained_frame": "session_permission_transaction",
+            "children": [["child_index": 0, "record_json": "{not json"]],
+        ]))
+    rows.append(
+        try row(
+            museRecord(
+                "session.name.changed", ["new_name": "Elsewhere", "source": "user"],
+                session: "01a28210-0000-7000-8000-0000000b")))
+    try writeLines(rows, to: log)
+    #expect(try details().recordsNoMode)
+    #expect(try details().name == "release prep")
+
+    // A record outside a frame counts too, and a later automatic name hides the operator's.
+    rows.append(
+        try row(
+            museRecord(
+                "runtime.session.permission_profile_committed",
+                ["source": ["kind": "built_in", "id": ":auto-review"]])))
+    rows.append(try museName("red-canes", source: "automatic"))
+    try writeLines(rows, to: log)
+    #expect(try details().mode == MuseAdapter.autoReview)
+    #expect(try details().name == nil)
+}
+
+@Test func museReaderBoundsItsReadsOfLongLogs() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let log = museLog(root: root)
+    let reader = museReader(root: root, log: log)
+    let filler = try row(
+        museRecord(
+            "runtime.session",
+            [
+                "kind": "run",
+                "event": ["kind": "output", "chunk": String(repeating: "y", count: 4_000)],
+            ]
+        ))
+    func write(fillerBytes: Int, after start: [String]) throws {
+        let count = fillerBytes / (filler.utf8.count + 1) + 1
+        try writeLines(start + Array(repeating: filler, count: count), to: log)
+    }
+    let start =
+        try museStartRows(profile: ":ask-me") + [
+            try museName("release-prep", source: "user"), try musePrompt("Fix the login test"),
+        ]
+
+    // When the end and the head together cover the log, the head's records are the latest.
+    try write(fillerBytes: MuseSessionReader.searchLimit, after: start)
+    let covered = try #require(reader.details(at: log))
+    #expect(covered.initialPrompt == "Fix the login test")
+    #expect(covered.mode == MuseAdapter.askMe)
+    #expect(covered.name == "release-prep")
+
+    // Past that, a record could have come between them, so nothing is claimed.
+    try write(
+        fillerBytes: MuseSessionReader.searchLimit + MuseSessionReader.headLimit, after: start)
+    let long = try #require(reader.details(at: log))
+    #expect(long.initialPrompt == "Fix the login test")
+    #expect(long.mode == nil)
+    #expect(long.recordsNoMode == false)
+    #expect(long.name == nil)
+
+    // A prompt past the head is not found.
+    try write(fillerBytes: MuseSessionReader.headLimit, after: try museStartRows())
+    try (try musePrompt("Too late") + "\n").appendLine(to: log)
+    #expect(try #require(reader.details(at: log)).initialPrompt == nil)
+}
+
+@Test func museRootHonorsXDGDataHomeOnlyWhenAbsolute() {
+    #expect(
+        MuseSessionReader.defaultRoot(environment: ["XDG_DATA_HOME": "/opt/data"]).path
+            == "/opt/data/muse")
+    let relative = MuseSessionReader.defaultRoot(environment: ["XDG_DATA_HOME": "data"])
+    #expect(relative.path.hasSuffix("/.local/share/muse"))
+    #expect(MuseSessionReader.defaultRoot(environment: [:]).path.hasSuffix("/.local/share/muse"))
+}
+
+extension String {
+    fileprivate func appendLine(to file: URL) throws {
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(utf8))
+    }
 }
 
 // MARK: OpenCode
